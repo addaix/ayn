@@ -123,7 +123,8 @@ class MCPServer:
     def add_tool(self, tool: MCPTool)
     def add_resource(self, resource: MCPResource)
     def add_prompt(self, prompt: MCPPrompt)
-    def to_json_rpc_handler(self) -> Callable
+    def to_fastmcp(self, **kwargs)  # a real MCP server (py2mcp, `ayn[mcp]`): handshake, stdio/HTTP; tools only
+    def to_json_rpc_handler(self) -> Callable  # dict-to-dict: tools/list, resources/list, prompts/list, tools/call only
 ```
 
 ### controller_to_mcp_server

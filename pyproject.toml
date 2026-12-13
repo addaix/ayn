@@ -53,12 +53,15 @@ langserve = [
     "langserve>=0.0.30",
     "fastapi>=0.104.0",
 ]
-mcp = []
+mcp = [
+    "py2mcp>=0.1.22",
+]
 all = [
     "fastapi>=0.104.0",
     "uvicorn>=0.24.0",
     "pydantic>=2.0.0",
     "langserve>=0.0.30",
+    "py2mcp>=0.1.22",
 ]
 testing = [
     "pytest>=7.0.0",
@@ -71,6 +74,7 @@ dev = [
     "uvicorn>=0.24.0",
     "pydantic>=2.0.0",
     "langserve>=0.0.30",
+    "py2mcp>=0.1.22",
     "black>=23.0.0",
     "ruff>=0.1.0",
     "mypy>=1.0.0",
@@ -128,6 +132,10 @@ doctest_optionflags = [
 
 [tool.wads.ci]
 project_name = ""
+
+[tool.wads.ci.install]
+# the MCP tests need py2mcp; without the extra they are skipped in CI
+extras = "mcp"
 
 [tool.wads.ci.commands]
 pre_test = []

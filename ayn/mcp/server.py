@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Callable, List, Optional
+from typing import Any, Callable, List, Optional
 
 from ..controllers.base import AgentController
 from ..core.models import AgentMetadata
@@ -71,21 +71,70 @@ class MCPServer:
         """Handle prompts/list request"""
         return {"prompts": [prompt.to_dict() for prompt in self.prompts]}
 
+    def _run_tool(self, tool: MCPTool, arguments: dict) -> str:
+        """The text a tool call answers: its handler's result, else the controller's."""
+        if tool.handler:
+            return str(tool.handler(**arguments))
+        if self.controller:
+            return str(self.controller.invoke(arguments))
+        raise ValueError(
+            f"Tool has no handler and the server no controller: {tool.name}"
+        )
+
     def handle_call_tool(self, tool_name: str, arguments: dict) -> dict:
         """Handle tools/call request"""
         for tool in self.tools:
             if tool.name == tool_name:
-                if tool.handler:
-                    result = tool.handler(**arguments)
-                    return {"content": [{"type": "text", "text": str(result)}]}
-                elif self.controller:
-                    result = self.controller.invoke(arguments)
-                    return {"content": [{"type": "text", "text": str(result)}]}
+                return {
+                    "content": [
+                        {"type": "text", "text": self._run_tool(tool, arguments)}
+                    ]
+                }
 
         raise ValueError(f"Tool not found: {tool_name}")
 
+    def to_fastmcp(self, **kwargs: Any):
+        """A real MCP server (FastMCP, built through ``py2mcp``) serving this server's tools.
+
+        Unlike :meth:`to_json_rpc_handler` (a dict-to-dict function that answers four
+        methods and speaks no transport), the result completes the MCP handshake and runs
+        over stdio (``server.to_fastmcp().run()``) or HTTP (``.run(transport="http", host=..., port=...)``). Needs
+        the ``mcp`` extra (``pip install 'ayn[mcp]'``). Only tools are served: a
+        :class:`MCPResource` or :class:`MCPPrompt` carries no content to hand out. Each
+        tool advertises its ``input_schema`` unchanged and is not validated against it
+        (the handler gets what the client sent). The tools are those added when this is called.
+        ``kwargs`` go to ``py2mcp.mk_mcp_server`` (``name`` defaults to the server's own;
+        ``version`` is not carried over; ``input_trans`` and ``annotations`` act on functions,
+        so they are refused).
+
+        >>> server = MCPServer("demo")
+        >>> server.add_tool(MCPTool("hi", "Greet", {"type": "object"}, handler=lambda: "hi"))
+        >>> mcp = server.to_fastmcp()  # doctest: +SKIP
+        """
+        try:
+            from py2mcp import mk_mcp_server
+        except ImportError as e:
+            raise ImportError("serving MCP needs py2mcp: pip install 'ayn[mcp]'") from e
+        if unsupported := {"input_trans", "annotations"} & set(kwargs):
+            raise TypeError(
+                f"to_fastmcp does not take {sorted(unsupported)}: they act on functions, and these tools are schema-first"
+            )
+        names = [tool.name for tool in self.tools]
+        if len(set(names)) != len(names):
+            dupes = sorted({n for n in names if names.count(n) > 1})
+            raise ValueError(f"two tools share a name: {dupes}")
+        kwargs.setdefault("name", self.name)
+        mcp = mk_mcp_server([], **kwargs)
+        for tool in self.tools:
+            mcp.add_tool(_schema_tool(self, tool))
+        return mcp
+
     def to_json_rpc_handler(self) -> Callable:
-        """Create a JSON-RPC handler for MCP protocol
+        """Create a dict-to-dict JSON-RPC handler for four MCP methods
+
+        It answers ``tools/list``, ``resources/list``, ``prompts/list`` and ``tools/call``
+        and nothing else (not ``initialize``), and has no transport: an MCP client cannot
+        connect to it. For a server a client can connect to, use :meth:`to_fastmcp`.
 
         Returns:
             Handler function that processes JSON-RPC requests
@@ -127,6 +176,37 @@ class MCPServer:
                 }
 
         return handler
+
+
+def _schema_tool(server: MCPServer, tool: MCPTool):
+    """A FastMCP tool that advertises ``tool.input_schema`` exactly and runs ``tool``.
+
+    FastMCP builds a schema from a function's signature, which cannot carry what JSON schema
+    can (a name like ``first-name``, a union ``type`` list, ``enum``, ``$ref``, descriptions),
+    so the schema is handed over as it is. FastMCP then does no argument validation: the
+    handler gets what the client sent.
+    """
+    import anyio.to_thread
+    from fastmcp.tools import Tool, ToolResult
+
+    schema = tool.input_schema or {"type": "object", "properties": {}}
+    if schema.get("type") != "object":
+        raise ValueError(
+            f"the input schema of {tool.name!r} must be an object schema (MCP requires it)"
+        )
+
+    class SchemaTool(Tool):
+        async def run(self, arguments: dict[str, Any]) -> ToolResult:
+            # a sync handler runs off the event loop (as FastMCP does for its own tools), so
+            # one slow call does not hold up the others
+            result = await anyio.to_thread.run_sync(server._run_tool, tool, arguments)
+            return ToolResult(content=result)
+
+    return SchemaTool(
+        name=tool.name,
+        description=tool.description,
+        parameters=schema,
+    )
 
 
 def controller_to_mcp_server(
