@@ -549,9 +549,34 @@ Handle tools/list request
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+#### to_fastmcp(\*\*kwargs)
+
+A real MCP server (FastMCP, built through `py2mcp`) serving this server’s tools.
+
+Unlike [`to_json_rpc_handler()`](#ayn.MCPServer.to_json_rpc_handler) (a dict-to-dict function that answers four
+methods and speaks no transport), the result completes the MCP handshake and runs
+over stdio (`server.to_fastmcp().run()`) or HTTP (`.run(transport="http", host=..., port=...)`). Needs
+the `mcp` extra (`pip install 'ayn[mcp]'`). Only tools are served: a
+[`MCPResource`](#ayn.MCPResource) or [`MCPPrompt`](#ayn.MCPPrompt) carries no content to hand out. Each
+tool advertises its `input_schema` unchanged and is not validated against it
+(the handler gets what the client sent). The tools are those added when this is called.
+`kwargs` go to `py2mcp.mk_mcp_server` (`name` defaults to the server’s own;
+`version` is not carried over; `input_trans` and `annotations` act on functions,
+so they are refused).
+
+```pycon
+>>> server = MCPServer("demo")
+>>> server.add_tool(MCPTool("hi", "Greet", {"type": "object"}, handler=lambda: "hi"))
+>>> mcp = server.to_fastmcp()
+```
+
 #### to_json_rpc_handler()
 
-Create a JSON-RPC handler for MCP protocol
+Create a dict-to-dict JSON-RPC handler for four MCP methods
+
+It answers `tools/list`, `resources/list`, `prompts/list` and `tools/call`
+and nothing else (not `initialize`), and has no transport: an MCP client cannot
+connect to it. For a server a client can connect to, use [`to_fastmcp()`](#ayn.MCPServer.to_fastmcp).
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)

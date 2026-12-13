@@ -1,4 +1,4 @@
-> built 2026-11-24 04:38 UTC from bb6d744 (main) · ayn 0.0.4. Details: build_info.json
+> built 2026-12-13 10:07 UTC from c4f1cf8 (main) · ayn 0.0.5. Details: build_info.json
 
 # index.html.md
 
@@ -23,7 +23,7 @@ AYN solves the agent discovery and integration problem by providing:
 4. **MCP Support** for Model Context Protocol integration
 5. **Custom Actions** for ChatGPT and Claude
 
-> **Status: early.** The registry, the controller interface and the FastAPI/MCP/ChatGPT exports work. **The GitHub, Hugging Face and awesome-list searchers are not implemented** (they raise `NotImplementedError`, and `AgentRegistry.search` warns and skips them), and **the CrewAI/LangChain/AutoGen controllers are placeholders** that echo their input like the generic controller. See the roadmap below. Today `registry.search` finds agents you registered yourself.
+> **Status: early.** The registry, the controller interface and the FastAPI/ChatGPT exports work. The MCP export builds a data model (`MCPServer`) that serves real MCP through `server.to_fastmcp()` (tools only, schemas advertised as given and not validated; `pip install 'ayn[mcp]'`, built with `py2mcp`; `.run()` for stdio); its `to_json_rpc_handler()` is only a dict-to-dict handler for four methods (no `initialize`, no transport). **The GitHub, Hugging Face and awesome-list searchers are not implemented** (they raise `NotImplementedError`, and `AgentRegistry.search` warns and skips them), and **the CrewAI/LangChain/AutoGen controllers are placeholders** that echo their input like the generic controller. See the roadmap below. Today `registry.search` finds agents you registered yourself.
 
 ## 🚀 Quick Start
 
@@ -113,7 +113,7 @@ See the [examples/]() directory for complete working examples:
 - ✅ Agent metadata and registry
 - ✅ Standard controller interface
 - ✅ FastAPI export
-- ✅ MCP server support
+- ✅ MCP server support (tools, over stdio or HTTP, through `to_fastmcp()`)
 - ✅ ChatGPT/Claude actions
 
 ### Phase 2: Search (In Progress)
@@ -1539,9 +1539,34 @@ Handle tools/list request
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+#### to_fastmcp(\*\*kwargs)
+
+A real MCP server (FastMCP, built through `py2mcp`) serving this server’s tools.
+
+Unlike [`to_json_rpc_handler()`](_autosummary/ayn.html.md#ayn.MCPServer.to_json_rpc_handler) (a dict-to-dict function that answers four
+methods and speaks no transport), the result completes the MCP handshake and runs
+over stdio (`server.to_fastmcp().run()`) or HTTP (`.run(transport="http", host=..., port=...)`). Needs
+the `mcp` extra (`pip install 'ayn[mcp]'`). Only tools are served: a
+[`MCPResource`](_autosummary/ayn.html.md#ayn.MCPResource) or [`MCPPrompt`](_autosummary/ayn.html.md#ayn.MCPPrompt) carries no content to hand out. Each
+tool advertises its `input_schema` unchanged and is not validated against it
+(the handler gets what the client sent). The tools are those added when this is called.
+`kwargs` go to `py2mcp.mk_mcp_server` (`name` defaults to the server’s own;
+`version` is not carried over; `input_trans` and `annotations` act on functions,
+so they are refused).
+
+```pycon
+>>> server = MCPServer("demo")
+>>> server.add_tool(MCPTool("hi", "Greet", {"type": "object"}, handler=lambda: "hi"))
+>>> mcp = server.to_fastmcp()
+```
+
 #### to_json_rpc_handler()
 
-Create a JSON-RPC handler for MCP protocol
+Create a dict-to-dict JSON-RPC handler for four MCP methods
+
+It answers `tools/list`, `resources/list`, `prompts/list` and `tools/call`
+and nothing else (not `initialize`), and has no transport: an MCP client cannot
+connect to it. For a server a client can connect to, use [`to_fastmcp()`](_autosummary/ayn.html.md#ayn.MCPServer.to_fastmcp).
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)
@@ -1899,9 +1924,34 @@ Handle tools/list request
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+#### to_fastmcp(\*\*kwargs)
+
+A real MCP server (FastMCP, built through `py2mcp`) serving this server’s tools.
+
+Unlike [`to_json_rpc_handler()`](_autosummary/ayn.mcp.html.md#ayn.mcp.MCPServer.to_json_rpc_handler) (a dict-to-dict function that answers four
+methods and speaks no transport), the result completes the MCP handshake and runs
+over stdio (`server.to_fastmcp().run()`) or HTTP (`.run(transport="http", host=..., port=...)`). Needs
+the `mcp` extra (`pip install 'ayn[mcp]'`). Only tools are served: a
+[`MCPResource`](_autosummary/ayn.mcp.html.md#ayn.mcp.MCPResource) or [`MCPPrompt`](_autosummary/ayn.mcp.html.md#ayn.mcp.MCPPrompt) carries no content to hand out. Each
+tool advertises its `input_schema` unchanged and is not validated against it
+(the handler gets what the client sent). The tools are those added when this is called.
+`kwargs` go to `py2mcp.mk_mcp_server` (`name` defaults to the server’s own;
+`version` is not carried over; `input_trans` and `annotations` act on functions,
+so they are refused).
+
+```pycon
+>>> server = MCPServer("demo")
+>>> server.add_tool(MCPTool("hi", "Greet", {"type": "object"}, handler=lambda: "hi"))
+>>> mcp = server.to_fastmcp()
+```
+
 #### to_json_rpc_handler()
 
-Create a JSON-RPC handler for MCP protocol
+Create a dict-to-dict JSON-RPC handler for four MCP methods
+
+It answers `tools/list`, `resources/list`, `prompts/list` and `tools/call`
+and nothing else (not `initialize`), and has no transport: an MCP client cannot
+connect to it. For a server a client can connect to, use [`to_fastmcp()`](_autosummary/ayn.mcp.html.md#ayn.mcp.MCPServer.to_fastmcp).
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)
@@ -2144,9 +2194,34 @@ Handle tools/list request
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+#### to_fastmcp(\*\*kwargs)
+
+A real MCP server (FastMCP, built through `py2mcp`) serving this server’s tools.
+
+Unlike [`to_json_rpc_handler()`](_autosummary/ayn.mcp.server.html.md#ayn.mcp.server.MCPServer.to_json_rpc_handler) (a dict-to-dict function that answers four
+methods and speaks no transport), the result completes the MCP handshake and runs
+over stdio (`server.to_fastmcp().run()`) or HTTP (`.run(transport="http", host=..., port=...)`). Needs
+the `mcp` extra (`pip install 'ayn[mcp]'`). Only tools are served: a
+`MCPResource` or `MCPPrompt` carries no content to hand out. Each
+tool advertises its `input_schema` unchanged and is not validated against it
+(the handler gets what the client sent). The tools are those added when this is called.
+`kwargs` go to `py2mcp.mk_mcp_server` (`name` defaults to the server’s own;
+`version` is not carried over; `input_trans` and `annotations` act on functions,
+so they are refused).
+
+```pycon
+>>> server = MCPServer("demo")
+>>> server.add_tool(MCPTool("hi", "Greet", {"type": "object"}, handler=lambda: "hi"))
+>>> mcp = server.to_fastmcp()
+```
+
 #### to_json_rpc_handler()
 
-Create a JSON-RPC handler for MCP protocol
+Create a dict-to-dict JSON-RPC handler for four MCP methods
+
+It answers `tools/list`, `resources/list`, `prompts/list` and `tools/call`
+and nothing else (not `initialize`), and has no transport: an MCP client cannot
+connect to it. For a server a client can connect to, use [`to_fastmcp()`](_autosummary/ayn.mcp.server.html.md#ayn.mcp.server.MCPServer.to_fastmcp).
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)
@@ -2583,7 +2658,7 @@ True
 
 # About this build
 
-This documentation was built on **2026-11-24 04:38 UTC** from commit <a href="https://github.com/addaix/ayn/commit/bb6d744a405f2bd5e234bc58abac0df95221491a"><code>bb6d744</code></a> on branch <code>main</code>, for **ayn 0.0.4** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-13 10:07 UTC** from commit <a href="https://github.com/addaix/ayn/commit/c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4"><code>c4f1cf8</code></a> on branch <code>main</code>, for **ayn 0.0.5** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2592,7 +2667,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/ayn/commit/bb6d744a405f2bd5e234bc58abac0df95221491a"><code>bb6d744a405f2bd5e234bc58abac0df95221491a</code></a> |
+| Commit              | <a href="https://github.com/addaix/ayn/commit/c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4"><code>c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4</code></a> |
 | Branch              | <code>main</code>                                                                                                                                 |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -2603,15 +2678,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/ayn</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/ayn/actions/runs/45327654050">45327654050</a>           |
+| Run          | <a href="https://github.com/addaix/ayn/actions/runs/49096321958">49096321958</a>           |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>bb6d744a405f2bd5e234bc58abac0df95221491a</code> (in the history of the built commit) |
+| Event commit | <code>c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.25  |
+| epythet  | 0.2.26  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -2630,14 +2705,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ayn/0.0.4/">0.0.4</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ayn/0.0.5/">0.0.5</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/ayn && cd ayn
-git checkout bb6d744a405f2bd5e234bc58abac0df95221491a
-pip install "epythet==0.2.25"
+git checkout c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

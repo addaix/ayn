@@ -2,7 +2,7 @@
 
 # About this build
 
-This documentation was built on **2026-11-24 04:38 UTC** from commit <a href="https://github.com/addaix/ayn/commit/bb6d744a405f2bd5e234bc58abac0df95221491a"><code>bb6d744</code></a> on branch <code>main</code>, for **ayn 0.0.4** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-13 10:07 UTC** from commit <a href="https://github.com/addaix/ayn/commit/c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4"><code>c4f1cf8</code></a> on branch <code>main</code>, for **ayn 0.0.5** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -11,7 +11,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/ayn/commit/bb6d744a405f2bd5e234bc58abac0df95221491a"><code>bb6d744a405f2bd5e234bc58abac0df95221491a</code></a> |
+| Commit              | <a href="https://github.com/addaix/ayn/commit/c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4"><code>c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4</code></a> |
 | Branch              | <code>main</code>                                                                                                                                 |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -22,15 +22,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/ayn</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/ayn/actions/runs/45327654050">45327654050</a>           |
+| Run          | <a href="https://github.com/addaix/ayn/actions/runs/49096321958">49096321958</a>           |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>bb6d744a405f2bd5e234bc58abac0df95221491a</code> (in the history of the built commit) |
+| Event commit | <code>c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.25  |
+| epythet  | 0.2.26  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -49,14 +49,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ayn/0.0.4/">0.0.4</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ayn/0.0.5/">0.0.5</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/ayn && cd ayn
-git checkout bb6d744a405f2bd5e234bc58abac0df95221491a
-pip install "epythet==0.2.25"
+git checkout c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

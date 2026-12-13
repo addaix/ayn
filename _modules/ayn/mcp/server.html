@@ -275,7 +275,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">..controllers.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">AgentController</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..core.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">AgentMetadata</span>
@@ -364,26 +364,78 @@
         <span class="k">return</span> <span class="p">{</span><span class="s2">"prompts"</span><span class="p">:</span> <span class="p">[</span><span class="n">prompt</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">prompt</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">prompts</span><span class="p">]}</span></div>
 
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_run_tool</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tool</span><span class="p">:</span> <span class="n">MCPTool</span><span class="p">,</span> <span class="n">arguments</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The text a tool call answers: its handler's result, else the controller's."""</span>
+        <span class="k">if</span> <span class="n">tool</span><span class="o">.</span><span class="n">handler</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">tool</span><span class="o">.</span><span class="n">handler</span><span class="p">(</span><span class="o">**</span><span class="n">arguments</span><span class="p">))</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">controller</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">controller</span><span class="o">.</span><span class="n">invoke</span><span class="p">(</span><span class="n">arguments</span><span class="p">))</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Tool has no handler and the server no controller: </span><span class="si">{</span><span class="n">tool</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+
 <div class="viewcode-block" id="MCPServer.handle_call_tool">
 <a class="viewcode-back" href="../../../_autosummary/ayn.mcp.server.html#ayn.MCPServer.handle_call_tool">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">handle_call_tool</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tool_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">arguments</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Handle tools/call request"""</span>
         <span class="k">for</span> <span class="n">tool</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">tools</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">tool</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="n">tool_name</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">tool</span><span class="o">.</span><span class="n">handler</span><span class="p">:</span>
-                    <span class="n">result</span> <span class="o">=</span> <span class="n">tool</span><span class="o">.</span><span class="n">handler</span><span class="p">(</span><span class="o">**</span><span class="n">arguments</span><span class="p">)</span>
-                    <span class="k">return</span> <span class="p">{</span><span class="s2">"content"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">result</span><span class="p">)}]}</span>
-                <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">controller</span><span class="p">:</span>
-                    <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">controller</span><span class="o">.</span><span class="n">invoke</span><span class="p">(</span><span class="n">arguments</span><span class="p">)</span>
-                    <span class="k">return</span> <span class="p">{</span><span class="s2">"content"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">result</span><span class="p">)}]}</span>
+                <span class="k">return</span> <span class="p">{</span>
+                    <span class="s2">"content"</span><span class="p">:</span> <span class="p">[</span>
+                        <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_run_tool</span><span class="p">(</span><span class="n">tool</span><span class="p">,</span> <span class="n">arguments</span><span class="p">)}</span>
+                    <span class="p">]</span>
+                <span class="p">}</span>
 
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Tool not found: </span><span class="si">{</span><span class="n">tool_name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="MCPServer.to_fastmcp">
+<a class="viewcode-back" href="../../../_autosummary/ayn.mcp.server.html#ayn.MCPServer.to_fastmcp">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">to_fastmcp</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""A real MCP server (FastMCP, built through ``py2mcp``) serving this server's tools.</span>
+
+<span class="sd">        Unlike :meth:`to_json_rpc_handler` (a dict-to-dict function that answers four</span>
+<span class="sd">        methods and speaks no transport), the result completes the MCP handshake and runs</span>
+<span class="sd">        over stdio (``server.to_fastmcp().run()``) or HTTP (``.run(transport="http", host=..., port=...)``). Needs</span>
+<span class="sd">        the ``mcp`` extra (``pip install 'ayn[mcp]'``). Only tools are served: a</span>
+<span class="sd">        :class:`MCPResource` or :class:`MCPPrompt` carries no content to hand out. Each</span>
+<span class="sd">        tool advertises its ``input_schema`` unchanged and is not validated against it</span>
+<span class="sd">        (the handler gets what the client sent). The tools are those added when this is called.</span>
+<span class="sd">        ``kwargs`` go to ``py2mcp.mk_mcp_server`` (``name`` defaults to the server's own;</span>
+<span class="sd">        ``version`` is not carried over; ``input_trans`` and ``annotations`` act on functions,</span>
+<span class="sd">        so they are refused).</span>
+
+<span class="sd">        &gt;&gt;&gt; server = MCPServer("demo")</span>
+<span class="sd">        &gt;&gt;&gt; server.add_tool(MCPTool("hi", "Greet", {"type": "object"}, handler=lambda: "hi"))</span>
+<span class="sd">        &gt;&gt;&gt; mcp = server.to_fastmcp()  # doctest: +SKIP</span>
+<span class="sd">        """</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">py2mcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">mk_mcp_server</span>
+        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span><span class="s2">"serving MCP needs py2mcp: pip install 'ayn[mcp]'"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+        <span class="k">if</span> <span class="n">unsupported</span> <span class="o">:=</span> <span class="p">{</span><span class="s2">"input_trans"</span><span class="p">,</span> <span class="s2">"annotations"</span><span class="p">}</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">kwargs</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"to_fastmcp does not take </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unsupported</span><span class="p">)</span><span class="si">}</span><span class="s2">: they act on functions, and these tools are schema-first"</span>
+            <span class="p">)</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">tool</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">tool</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">tools</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">names</span><span class="p">))</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">names</span><span class="p">):</span>
+            <span class="n">dupes</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">names</span> <span class="k">if</span> <span class="n">names</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">})</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"two tools share a name: </span><span class="si">{</span><span class="n">dupes</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">kwargs</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">mcp</span> <span class="o">=</span> <span class="n">mk_mcp_server</span><span class="p">([],</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">tool</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">tools</span><span class="p">:</span>
+            <span class="n">mcp</span><span class="o">.</span><span class="n">add_tool</span><span class="p">(</span><span class="n">_schema_tool</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tool</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">mcp</span></div>
 
 
 <div class="viewcode-block" id="MCPServer.to_json_rpc_handler">
 <a class="viewcode-back" href="../../../_autosummary/ayn.mcp.server.html#ayn.MCPServer.to_json_rpc_handler">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">to_json_rpc_handler</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Create a JSON-RPC handler for MCP protocol</span>
+<span class="w">        </span><span class="sd">"""Create a dict-to-dict JSON-RPC handler for four MCP methods</span>
+
+<span class="sd">        It answers ``tools/list``, ``resources/list``, ``prompts/list`` and ``tools/call``</span>
+<span class="sd">        and nothing else (not ``initialize``), and has no transport: an MCP client cannot</span>
+<span class="sd">        connect to it. For a server a client can connect to, use :meth:`to_fastmcp`.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            Handler function that processes JSON-RPC requests</span>
@@ -427,6 +479,37 @@
         <span class="k">return</span> <span class="n">handler</span></div>
 </div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_schema_tool</span><span class="p">(</span><span class="n">server</span><span class="p">:</span> <span class="n">MCPServer</span><span class="p">,</span> <span class="n">tool</span><span class="p">:</span> <span class="n">MCPTool</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A FastMCP tool that advertises ``tool.input_schema`` exactly and runs ``tool``.</span>
+
+<span class="sd">    FastMCP builds a schema from a function's signature, which cannot carry what JSON schema</span>
+<span class="sd">    can (a name like ``first-name``, a union ``type`` list, ``enum``, ``$ref``, descriptions),</span>
+<span class="sd">    so the schema is handed over as it is. FastMCP then does no argument validation: the</span>
+<span class="sd">    handler gets what the client sent.</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">anyio.to_thread</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">fastmcp.tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">Tool</span><span class="p">,</span> <span class="n">ToolResult</span>
+
+    <span class="n">schema</span> <span class="o">=</span> <span class="n">tool</span><span class="o">.</span><span class="n">input_schema</span> <span class="ow">or</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span> <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{}}</span>
+    <span class="k">if</span> <span class="n">schema</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"object"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"the input schema of </span><span class="si">{</span><span class="n">tool</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> must be an object schema (MCP requires it)"</span>
+        <span class="p">)</span>
+
+    <span class="k">class</span><span class="w"> </span><span class="nc">SchemaTool</span><span class="p">(</span><span class="n">Tool</span><span class="p">):</span>
+        <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">arguments</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ToolResult</span><span class="p">:</span>
+            <span class="c1"># a sync handler runs off the event loop (as FastMCP does for its own tools), so</span>
+            <span class="c1"># one slow call does not hold up the others</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">anyio</span><span class="o">.</span><span class="n">to_thread</span><span class="o">.</span><span class="n">run_sync</span><span class="p">(</span><span class="n">server</span><span class="o">.</span><span class="n">_run_tool</span><span class="p">,</span> <span class="n">tool</span><span class="p">,</span> <span class="n">arguments</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">ToolResult</span><span class="p">(</span><span class="n">content</span><span class="o">=</span><span class="n">result</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">SchemaTool</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="n">tool</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="n">tool</span><span class="o">.</span><span class="n">description</span><span class="p">,</span>
+        <span class="n">parameters</span><span class="o">=</span><span class="n">schema</span><span class="p">,</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="controller_to_mcp_server">
@@ -524,7 +607,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=94eb6667"></script>
+</div><script src="../../../_static/documentation_options.js?v=3dab1201"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

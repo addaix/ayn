@@ -468,9 +468,35 @@
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="ayn.mcp.MCPServer.to_fastmcp">
+<span class="sig-name descname"><span class="pre">to_fastmcp</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ayn/mcp/server.html#MCPServer.to_fastmcp"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#ayn.mcp.MCPServer.to_fastmcp" title="Link to this definition">¶</a></dt>
+<dd><p>A real MCP server (FastMCP, built through <code class="docutils literal notranslate"><span class="pre">py2mcp</span></code>) serving this server’s tools.</p>
+<p>Unlike <a class="reference internal" href="#ayn.mcp.MCPServer.to_json_rpc_handler" title="ayn.mcp.MCPServer.to_json_rpc_handler"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_json_rpc_handler()</span></code></a> (a dict-to-dict function that answers four
+methods and speaks no transport), the result completes the MCP handshake and runs
+over stdio (<code class="docutils literal notranslate"><span class="pre">server.to_fastmcp().run()</span></code>) or HTTP (<code class="docutils literal notranslate"><span class="pre">.run(transport=&quot;http&quot;,</span> <span class="pre">host=...,</span> <span class="pre">port=...)</span></code>). Needs
+the <code class="docutils literal notranslate"><span class="pre">mcp</span></code> extra (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">'ayn[mcp]'</span></code>). Only tools are served: a
+<a class="reference internal" href="#ayn.mcp.MCPResource" title="ayn.mcp.MCPResource"><code class="xref py py-class docutils literal notranslate"><span class="pre">MCPResource</span></code></a> or <a class="reference internal" href="#ayn.mcp.MCPPrompt" title="ayn.mcp.MCPPrompt"><code class="xref py py-class docutils literal notranslate"><span class="pre">MCPPrompt</span></code></a> carries no content to hand out. Each
+tool advertises its <code class="docutils literal notranslate"><span class="pre">input_schema</span></code> unchanged and is not validated against it
+(the handler gets what the client sent). The tools are those added when this is called.
+<code class="docutils literal notranslate"><span class="pre">kwargs</span></code> go to <code class="docutils literal notranslate"><span class="pre">py2mcp.mk_mcp_server</span></code> (<code class="docutils literal notranslate"><span class="pre">name</span></code> defaults to the server’s own;
+<code class="docutils literal notranslate"><span class="pre">version</span></code> is not carried over; <code class="docutils literal notranslate"><span class="pre">input_trans</span></code> and <code class="docutils literal notranslate"><span class="pre">annotations</span></code> act on functions,
+so they are refused).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">server</span> <span class="o">=</span> <span class="n">MCPServer</span><span class="p">(</span><span class="s2">"demo"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">server</span><span class="o">.</span><span class="n">add_tool</span><span class="p">(</span><span class="n">MCPTool</span><span class="p">(</span><span class="s2">"hi"</span><span class="p">,</span> <span class="s2">"Greet"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">},</span> <span class="n">handler</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="s2">"hi"</span><span class="p">))</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">mcp</span> <span class="o">=</span> <span class="n">server</span><span class="o">.</span><span class="n">to_fastmcp</span><span class="p">()</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="ayn.mcp.MCPServer.to_json_rpc_handler">
 <span class="sig-name descname"><span class="pre">to_json_rpc_handler</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ayn/mcp/server.html#MCPServer.to_json_rpc_handler"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#ayn.mcp.MCPServer.to_json_rpc_handler" title="Link to this definition">¶</a></dt>
-<dd><p>Create a JSON-RPC handler for MCP protocol</p>
+<dd><p>Create a dict-to-dict JSON-RPC handler for four MCP methods</p>
+<p>It answers <code class="docutils literal notranslate"><span class="pre">tools/list</span></code>, <code class="docutils literal notranslate"><span class="pre">resources/list</span></code>, <code class="docutils literal notranslate"><span class="pre">prompts/list</span></code> and <code class="docutils literal notranslate"><span class="pre">tools/call</span></code>
+and nothing else (not <code class="docutils literal notranslate"><span class="pre">initialize</span></code>), and has no transport: an MCP client cannot
+connect to it. For a server a client can connect to, use <a class="reference internal" href="#ayn.mcp.MCPServer.to_fastmcp" title="ayn.mcp.MCPServer.to_fastmcp"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_fastmcp()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code></a></span></p>
@@ -629,6 +655,7 @@
 <li><a class="reference internal" href="#ayn.mcp.MCPServer.handle_list_prompts"><code class="docutils literal notranslate"><span class="pre">MCPServer.handle_list_prompts()</span></code></a></li>
 <li><a class="reference internal" href="#ayn.mcp.MCPServer.handle_list_resources"><code class="docutils literal notranslate"><span class="pre">MCPServer.handle_list_resources()</span></code></a></li>
 <li><a class="reference internal" href="#ayn.mcp.MCPServer.handle_list_tools"><code class="docutils literal notranslate"><span class="pre">MCPServer.handle_list_tools()</span></code></a></li>
+<li><a class="reference internal" href="#ayn.mcp.MCPServer.to_fastmcp"><code class="docutils literal notranslate"><span class="pre">MCPServer.to_fastmcp()</span></code></a></li>
 <li><a class="reference internal" href="#ayn.mcp.MCPServer.to_json_rpc_handler"><code class="docutils literal notranslate"><span class="pre">MCPServer.to_json_rpc_handler()</span></code></a></li>
 </ul>
 </li>
@@ -648,7 +675,7 @@
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=94eb6667"></script>
+</div><script src="../_static/documentation_options.js?v=3dab1201"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

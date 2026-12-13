@@ -19,7 +19,7 @@ AYN solves the agent discovery and integration problem by providing:
 4. **MCP Support** for Model Context Protocol integration
 5. **Custom Actions** for ChatGPT and Claude
 
-> **Status: early.** The registry, the controller interface and the FastAPI/MCP/ChatGPT exports work. **The GitHub, Hugging Face and awesome-list searchers are not implemented** (they raise `NotImplementedError`, and `AgentRegistry.search` warns and skips them), and **the CrewAI/LangChain/AutoGen controllers are placeholders** that echo their input like the generic controller. See the roadmap below. Today `registry.search` finds agents you registered yourself.
+> **Status: early.** The registry, the controller interface and the FastAPI/ChatGPT exports work. The MCP export builds a data model (`MCPServer`) that serves real MCP through `server.to_fastmcp()` (tools only, schemas advertised as given and not validated; `pip install 'ayn[mcp]'`, built with `py2mcp`; `.run()` for stdio); its `to_json_rpc_handler()` is only a dict-to-dict handler for four methods (no `initialize`, no transport). **The GitHub, Hugging Face and awesome-list searchers are not implemented** (they raise `NotImplementedError`, and `AgentRegistry.search` warns and skips them), and **the CrewAI/LangChain/AutoGen controllers are placeholders** that echo their input like the generic controller. See the roadmap below. Today `registry.search` finds agents you registered yourself.
 
 ## 🚀 Quick Start
 
@@ -109,7 +109,7 @@ See the [examples/]() directory for complete working examples:
 - ✅ Agent metadata and registry
 - ✅ Standard controller interface
 - ✅ FastAPI export
-- ✅ MCP server support
+- ✅ MCP server support (tools, over stdio or HTTP, through `to_fastmcp()`)
 - ✅ ChatGPT/Claude actions
 
 ### Phase 2: Search (In Progress)
