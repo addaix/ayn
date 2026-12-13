@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import inspect
 from typing import Any, Callable, List, Optional
 
 from ..controllers.base import AgentController
@@ -100,25 +99,29 @@ class MCPServer:
         Unlike :meth:`to_json_rpc_handler` (a dict-to-dict function that answers four
         methods and speaks no transport), the result completes the MCP handshake and runs
         over stdio (``server.to_fastmcp().run()``) or HTTP (``py2mcp.serve_http``). Needs
-        the ``mcp`` extra (``pip install ayn[mcp]``). Only tools are served: a
-        :class:`MCPResource` or :class:`MCPPrompt` carries no content to hand out.
-
-        Each tool's ``input_schema`` becomes the signature FastMCP reads, so properties
-        keep their JSON types; one the schema does not require is optional, and ``null``
-        there means "not given". ``kwargs`` go to ``py2mcp.mk_mcp_server`` (``name``
-        defaults to the server's own).
+        the ``mcp`` extra (``pip install 'ayn[mcp]'``). Only tools are served: a
+        :class:`MCPResource` or :class:`MCPPrompt` carries no content to hand out. Each
+        tool advertises its ``input_schema`` unchanged and is not validated against it
+        (the handler gets what the client sent). ``kwargs`` go to ``py2mcp.mk_mcp_server``
+        (``name`` defaults to the server's own; ``version`` is not carried over).
 
         >>> server = MCPServer("demo")
-        >>> server.add_tool(MCPTool("hi", "Greet", {"type": "object", "properties": {"who": {"type": "string"}}, "required": ["who"]}, handler=lambda who: f"hi {who}"))
+        >>> server.add_tool(MCPTool("hi", "Greet", {"type": "object"}, handler=lambda: "hi"))
         >>> mcp = server.to_fastmcp()  # doctest: +SKIP
         """
         try:
             from py2mcp import mk_mcp_server
         except ImportError as e:
             raise ImportError("serving MCP needs py2mcp: pip install 'ayn[mcp]'") from e
-        funcs = [_tool_function(self, tool) for tool in self.tools]
+        names = [tool.name for tool in self.tools]
+        if len(set(names)) != len(names):
+            dupes = sorted({n for n in names if names.count(n) > 1})
+            raise ValueError(f"two tools share a name: {dupes}")
         kwargs.setdefault("name", self.name)
-        return mk_mcp_server(funcs, **kwargs)
+        mcp = mk_mcp_server([], **kwargs)
+        for tool in self.tools:
+            mcp.add_tool(_schema_tool(self, tool))
+        return mcp
 
     def to_json_rpc_handler(self) -> Callable:
         """Create a dict-to-dict JSON-RPC handler for four MCP methods
@@ -169,57 +172,25 @@ class MCPServer:
         return handler
 
 
-#: JSON schema types and the Python types FastMCP turns back into the same schema.
-_PY_TYPES: dict[str, type] = {
-    "string": str,
-    "integer": int,
-    "number": float,
-    "boolean": bool,
-    "array": list,
-    "object": dict,
-}
+def _schema_tool(server: MCPServer, tool: MCPTool):
+    """A FastMCP tool that advertises ``tool.input_schema`` exactly and runs ``tool``.
 
-
-def _tool_function(server: MCPServer, tool: MCPTool) -> Callable:
-    """A function whose signature is ``tool.input_schema``, running the tool when called.
-
-    FastMCP builds a tool's schema from a function's signature, so the signature is made
-    from the schema: one keyword-only parameter per property, typed by its JSON type
-    (``Any`` for none or a union), and ``None`` by default for one the schema does not
-    require; a ``None`` is dropped before the tool runs.
+    FastMCP builds a schema from a function's signature, which cannot carry what JSON schema
+    can (a name like ``first-name``, a union ``type`` list, ``enum``, ``$ref``, descriptions),
+    so the schema is handed over as it is. FastMCP then does no argument validation: the
+    handler gets what the client sent.
     """
-    schema = tool.input_schema or {}
-    required = set(schema.get("required") or ())
-    params = []
-    for name, spec in (schema.get("properties") or {}).items():
-        kind = _PY_TYPES.get(spec.get("type")) if isinstance(spec, dict) else None
-        annotation = kind if kind is not None else Any
-        if name in required:
-            params.append(
-                inspect.Parameter(
-                    name, inspect.Parameter.KEYWORD_ONLY, annotation=annotation
-                )
-            )
-        else:
-            params.append(
-                inspect.Parameter(
-                    name,
-                    inspect.Parameter.KEYWORD_ONLY,
-                    default=None,
-                    annotation=Optional[annotation],
-                )
-            )
+    from fastmcp.tools import Tool, ToolResult
 
-    def call(**arguments):
-        return server._run_tool(
-            tool, {k: v for k, v in arguments.items() if v is not None or k in required}
-        )
+    class SchemaTool(Tool):
+        async def run(self, arguments: dict[str, Any]) -> ToolResult:
+            return ToolResult(content=server._run_tool(tool, arguments))
 
-    call.__name__ = tool.name
-    call.__doc__ = tool.description
-    call.__signature__ = inspect.Signature(params, return_annotation=str)
-    call.__annotations__ = {p.name: p.annotation for p in params} | {"return": str}
-    return call
+    return SchemaTool(
+        name=tool.name,
+        description=tool.description,
+        parameters=tool.input_schema or {"type": "object", "properties": {}},
+    )
 
 
 def controller_to_mcp_server(

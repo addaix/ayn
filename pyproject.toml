@@ -133,6 +133,10 @@ doctest_optionflags = [
 [tool.wads.ci]
 project_name = ""
 
+[tool.wads.ci.install]
+# the MCP tests need py2mcp; without the extra they are skipped in CI
+extras = "mcp"
+
 [tool.wads.ci.commands]
 pre_test = []
 test = []

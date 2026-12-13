@@ -35,8 +35,9 @@ async def _session(mcp, then):
         return await then(client)
 
 
-def test_a_client_connects_lists_the_tool_with_its_schema_and_calls_it():
-    mcp = _server().to_fastmcp()
+def test_a_client_connects_lists_the_tool_with_its_schema_untouched_and_calls_it():
+    server = _server()
+    mcp = server.to_fastmcp()
 
     async def then(client):
         (tool,) = await client.list_tools()
@@ -45,42 +46,74 @@ def test_a_client_connects_lists_the_tool_with_its_schema_and_calls_it():
         return tool, said, also
 
     tool, said, also = asyncio.run(_session(mcp, then))
-    assert mcp.name == "demo" and tool.name == "greet"
-    assert tool.description == "Greet someone"
-    assert tool.inputSchema["required"] == ["who"]
-    assert tool.inputSchema["properties"]["who"]["type"] == "string"
-    times = tool.inputSchema["properties"]["times"]
-    assert {t["type"] for t in times["anyOf"]} == {
-        "integer",
-        "null",
-    }  # optional, as declared
-    assert said.content[0].text == "hi ann"
     assert (
-        also.content[0].text == "hi bo hi bo"
-    )  # an optional argument that was given arrives
+        mcp.name == "demo"
+        and tool.name == "greet"
+        and tool.description == "Greet someone"
+    )
+    assert tool.inputSchema == server.tools[0].input_schema
+    assert said.content[0].text == "hi ann"
+    assert also.content[0].text == "hi bo hi bo"
 
 
-def test_an_optional_argument_that_is_not_given_is_not_passed():
+def test_schemas_a_function_signature_cannot_carry_pass_through():
+    schema = {
+        "type": "object",
+        "properties": {
+            "first-name": {"type": "string", "description": "who"},
+            "class": {"type": ["string", "null"], "enum": ["a", "b", None]},
+            "self": {"$ref": "#/$defs/x"},
+        },
+        "required": ["first-name"],
+        "$defs": {"x": {"type": "integer"}},
+    }
     seen = []
     server = MCPServer("demo")
     server.add_tool(
-        MCPTool(
-            "t",
-            "t",
-            {
-                "type": "object",
-                "properties": {"a": {"type": "string"}, "b": {"type": "string"}},
-                "required": ["a"],
-            },
-            handler=lambda **kw: seen.append(kw) or "ok",
-        )
+        MCPTool("t", "t", schema, handler=lambda **kw: seen.append(kw) or "ok")
     )
 
     async def then(client):
-        await client.call_tool("t", {"a": "x"})
+        (tool,) = await client.list_tools()
+        await client.call_tool("t", {"first-name": "x", "class": None, "self": 3})
+        return tool
 
-    asyncio.run(_session(server.to_fastmcp(), then))
-    assert seen == [{"a": "x"}]
+    tool = asyncio.run(_session(server.to_fastmcp(), then))
+    # FastMCP inlines a $ref; everything else is untouched
+    assert tool.inputSchema["properties"]["self"] == {"type": "integer"}
+    inlined = {
+        **schema,
+        "properties": {**schema["properties"], "self": {"type": "integer"}},
+    }
+    assert {k: v for k, v in tool.inputSchema.items() if k != "$defs"} == {
+        k: v for k, v in inlined.items() if k != "$defs"
+    }
+    assert seen == [
+        {"first-name": "x", "class": None, "self": 3}
+    ]  # as sent, null included
+
+
+def test_two_tools_with_one_name_are_refused_not_silently_merged():
+    server = _server()
+    server.add_tool(MCPTool("greet", "again", {"type": "object"}))
+    with pytest.raises(ValueError, match="greet"):
+        server.to_fastmcp()
+
+
+def test_a_handler_that_raises_is_a_tool_error_not_a_dead_server():
+    server = MCPServer("demo")
+
+    def boom():
+        raise RuntimeError("no")
+
+    server.add_tool(MCPTool("boom", "boom", {"type": "object"}, handler=boom))
+
+    async def then(client):
+        with pytest.raises(Exception, match="no"):
+            await client.call_tool("boom", {})
+        return await client.list_tools()  # the session is still up
+
+    assert asyncio.run(_session(server.to_fastmcp(), then))
 
 
 def test_a_tool_without_a_handler_runs_the_controller():
