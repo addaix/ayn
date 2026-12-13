@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
+import concurrent.futures
+import inspect
+import json
+import re
 from typing import Any, Callable, List, Optional
 
 from ..controllers.base import AgentController
@@ -71,15 +76,26 @@ class MCPServer:
         """Handle prompts/list request"""
         return {"prompts": [prompt.to_dict() for prompt in self.prompts]}
 
-    def _run_tool(self, tool: MCPTool, arguments: dict) -> str:
-        """The text a tool call answers: its handler's result, else the controller's."""
+    def _call(self, tool: MCPTool, arguments: dict) -> Any:
+        """What a tool call returns: its handler's result, else the controller's (maybe awaitable)."""
         if tool.handler:
-            return str(tool.handler(**arguments))
+            return tool.handler(**arguments)
         if self.controller:
-            return str(self.controller.invoke(arguments))
+            return self.controller.invoke(arguments)
         raise ValueError(
             f"Tool has no handler and the server no controller: {tool.name}"
         )
+
+    def _run_tool(self, tool: MCPTool, arguments: dict) -> str:
+        """The text a tool call answers, an ``async def`` handler's result awaited.
+
+        >>> async def add(a, b):
+        ...     return {"sum": a + b}
+        >>> server = MCPServer("demo")
+        >>> server._run_tool(MCPTool("add", "Add", {}, handler=add), {"a": 1, "b": 2})
+        '{"sum": 3}'
+        """
+        return _result_text(_awaited(self._call(tool, arguments)))
 
     def handle_call_tool(self, tool_name: str, arguments: dict) -> dict:
         """Handle tools/call request"""
@@ -178,6 +194,60 @@ class MCPServer:
         return handler
 
 
+def _result_text(result: Any) -> str:
+    """A tool's result as the text an MCP client reads: a string as it is, anything JSON can
+    carry (a dict, a list, a number, ``None``) as JSON, anything else as ``str()``.
+
+    >>> _result_text("hi"), _result_text({"a": [1, None]}), _result_text(None), _result_text(2.5)
+    ('hi', '{"a": [1, null]}', 'null', '2.5')
+    >>> _result_text({1, 2}) in ("{1, 2}", "{2, 1}")
+    True
+    """
+    if isinstance(result, str):
+        return result
+    try:
+        return json.dumps(result, ensure_ascii=False, allow_nan=False)
+    except (
+        TypeError,
+        ValueError,
+    ):  # not JSON (a set, an object), or a circular container
+        return str(result)
+
+
+def _awaited(result: Any) -> Any:
+    """``result``, awaited when it is awaitable, from synchronous code.
+
+    With no event loop running in this thread, on a new one; inside one (a sync call made
+    from async code), on a new loop in a worker thread, since this thread's loop cannot be
+    blocked on.
+    """
+    if not inspect.isawaitable(result):
+        return result
+
+    async def wait():
+        return await result
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(wait())
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        return pool.submit(asyncio.run, wait()).result()
+
+
+#: what an MCP tool name may hold (SEP-986): letters, digits, ``_``, ``-`` and ``.``
+_NOT_IN_TOOL_NAMES = re.compile(r"[^A-Za-z0-9_.-]+")
+
+
+def _tool_name_part(name: str) -> str:
+    """``name`` made fit for an MCP tool name: each run of other characters becomes ``_``.
+
+    >>> _tool_name_part("My Agent (v2)"), _tool_name_part("résumé bot"), _tool_name_part("  ")
+    ('My_Agent_v2', 'r_sum_bot', 'agent')
+    """
+    return _NOT_IN_TOOL_NAMES.sub("_", name).strip("_") or "agent"
+
+
 def _schema_tool(server: MCPServer, tool: MCPTool):
     """A FastMCP tool that advertises ``tool.input_schema`` exactly and runs ``tool``.
 
@@ -198,9 +268,12 @@ def _schema_tool(server: MCPServer, tool: MCPTool):
     class SchemaTool(Tool):
         async def run(self, arguments: dict[str, Any]) -> ToolResult:
             # a sync handler runs off the event loop (as FastMCP does for its own tools), so
-            # one slow call does not hold up the others
-            result = await anyio.to_thread.run_sync(server._run_tool, tool, arguments)
-            return ToolResult(content=result)
+            # one slow call does not hold up the others; what it returns that is awaitable
+            # (an `async def` handler's coroutine) is awaited here, on the loop
+            result = await anyio.to_thread.run_sync(server._call, tool, arguments)
+            if inspect.isawaitable(result):
+                result = await result
+            return ToolResult(content=_result_text(result))
 
     return SchemaTool(
         name=tool.name,
@@ -244,7 +317,7 @@ def controller_to_mcp_server(
 
     # Add default invoke tool
     default_tool = MCPTool(
-        name=f"{metadata.name}_invoke",
+        name=f"{_tool_name_part(metadata.name)}_invoke",
         description=metadata.description,
         input_schema={
             "type": "object",
