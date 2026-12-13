@@ -53,12 +53,15 @@ langserve = [
     "langserve>=0.0.30",
     "fastapi>=0.104.0",
 ]
-mcp = []
+mcp = [
+    "py2mcp",
+]
 all = [
     "fastapi>=0.104.0",
     "uvicorn>=0.24.0",
     "pydantic>=2.0.0",
     "langserve>=0.0.30",
+    "py2mcp",
 ]
 testing = [
     "pytest>=7.0.0",
@@ -71,6 +74,7 @@ dev = [
     "uvicorn>=0.24.0",
     "pydantic>=2.0.0",
     "langserve>=0.0.30",
+    "py2mcp",
     "black>=23.0.0",
     "ruff>=0.1.0",
     "mypy>=1.0.0",

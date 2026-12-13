@@ -84,7 +84,7 @@ export_as_fastapi(controller, host="0.0.0.0", port=8000)
 from ayn import controller_to_mcp_server
 
 mcp_server = controller_to_mcp_server(controller, metadata)
-# → Copy config to Claude Desktop
+mcp_server.to_fastmcp().run()  # stdio; needs `pip install 'ayn[mcp]'`. Point Claude Desktop at this script
 ```
 
 ### 5. Use in ChatGPT
