@@ -98,12 +98,14 @@ class MCPServer:
 
         Unlike :meth:`to_json_rpc_handler` (a dict-to-dict function that answers four
         methods and speaks no transport), the result completes the MCP handshake and runs
-        over stdio (``server.to_fastmcp().run()``) or HTTP (``py2mcp.serve_http``). Needs
+        over stdio (``server.to_fastmcp().run()``) or HTTP (``.run(transport="http", host=..., port=...)``). Needs
         the ``mcp`` extra (``pip install 'ayn[mcp]'``). Only tools are served: a
         :class:`MCPResource` or :class:`MCPPrompt` carries no content to hand out. Each
         tool advertises its ``input_schema`` unchanged and is not validated against it
-        (the handler gets what the client sent). ``kwargs`` go to ``py2mcp.mk_mcp_server``
-        (``name`` defaults to the server's own; ``version`` is not carried over).
+        (the handler gets what the client sent). The tools are those added when this is called.
+        ``kwargs`` go to ``py2mcp.mk_mcp_server`` (``name`` defaults to the server's own;
+        ``version`` is not carried over; ``input_trans`` and ``annotations`` act on functions,
+        so they are refused).
 
         >>> server = MCPServer("demo")
         >>> server.add_tool(MCPTool("hi", "Greet", {"type": "object"}, handler=lambda: "hi"))
@@ -113,6 +115,10 @@ class MCPServer:
             from py2mcp import mk_mcp_server
         except ImportError as e:
             raise ImportError("serving MCP needs py2mcp: pip install 'ayn[mcp]'") from e
+        if unsupported := {"input_trans", "annotations"} & set(kwargs):
+            raise TypeError(
+                f"to_fastmcp does not take {sorted(unsupported)}: they act on functions, and these tools are schema-first"
+            )
         names = [tool.name for tool in self.tools]
         if len(set(names)) != len(names):
             dupes = sorted({n for n in names if names.count(n) > 1})
@@ -180,16 +186,26 @@ def _schema_tool(server: MCPServer, tool: MCPTool):
     so the schema is handed over as it is. FastMCP then does no argument validation: the
     handler gets what the client sent.
     """
+    import anyio.to_thread
     from fastmcp.tools import Tool, ToolResult
+
+    schema = tool.input_schema or {"type": "object", "properties": {}}
+    if schema.get("type") != "object":
+        raise ValueError(
+            f"the input schema of {tool.name!r} must be an object schema (MCP requires it)"
+        )
 
     class SchemaTool(Tool):
         async def run(self, arguments: dict[str, Any]) -> ToolResult:
-            return ToolResult(content=server._run_tool(tool, arguments))
+            # a sync handler runs off the event loop (as FastMCP does for its own tools), so
+            # one slow call does not hold up the others
+            result = await anyio.to_thread.run_sync(server._run_tool, tool, arguments)
+            return ToolResult(content=result)
 
     return SchemaTool(
         name=tool.name,
         description=tool.description,
-        parameters=tool.input_schema or {"type": "object", "properties": {}},
+        parameters=schema,
     )
 
 

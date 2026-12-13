@@ -139,3 +139,35 @@ def test_a_tool_without_a_handler_runs_the_controller():
 
     out = asyncio.run(_session(server.to_fastmcp(), then))
     assert "'x': 3" in out.content[0].text
+
+
+def test_a_slow_sync_handler_does_not_hold_up_the_other_calls():
+    import time
+
+    server = MCPServer("demo")
+    server.add_tool(
+        MCPTool(
+            "slow",
+            "slow",
+            {"type": "object"},
+            handler=lambda: time.sleep(0.4) or "done",
+        )
+    )
+
+    async def then(client):
+        began = time.monotonic()
+        await asyncio.gather(client.call_tool("slow", {}), client.call_tool("slow", {}))
+        return time.monotonic() - began
+
+    assert (
+        asyncio.run(_session(server.to_fastmcp(), then)) < 0.75
+    )  # two 0.4 s calls overlapped
+
+
+def test_what_cannot_be_served_is_refused_with_a_reason():
+    server = MCPServer("demo")
+    server.add_tool(MCPTool("t", "t", {"type": "string"}))
+    with pytest.raises(ValueError, match="object schema"):
+        server.to_fastmcp()
+    with pytest.raises(TypeError, match="input_trans"):
+        _server().to_fastmcp(input_trans=lambda d: d)
