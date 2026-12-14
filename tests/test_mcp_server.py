@@ -1,6 +1,7 @@
 """``MCPServer.to_fastmcp`` serves real MCP: a client completes the handshake and calls a tool (addaix/ayn#9)."""
 
 import asyncio
+import json
 
 import pytest
 
@@ -138,7 +139,7 @@ def test_a_tool_without_a_handler_runs_the_controller():
         return await client.call_tool("go", {"x": 3})
 
     out = asyncio.run(_session(server.to_fastmcp(), then))
-    assert "'x': 3" in out.content[0].text
+    assert json.loads(out.content[0].text) == {"echo": {"x": 3}}  # JSON, not a repr (#11)
 
 
 def test_a_slow_sync_handler_does_not_hold_up_the_other_calls():
@@ -171,3 +172,167 @@ def test_what_cannot_be_served_is_refused_with_a_reason():
         server.to_fastmcp()
     with pytest.raises(TypeError, match="input_trans"):
         _server().to_fastmcp(input_trans=lambda d: d)
+
+
+async def _add(a: int, b: int) -> dict:
+    await asyncio.sleep(0)
+    return {"sum": a + b, "note": None}
+
+
+def _async_server() -> MCPServer:
+    server = MCPServer("demo")
+    schema = {
+        "type": "object",
+        "properties": {"a": {"type": "integer"}, "b": {"type": "integer"}},
+    }
+    server.add_tool(MCPTool("add", "Add", schema, handler=_add))
+    server.add_tool(
+        MCPTool("nothing", "Nothing", {"type": "object"}, handler=lambda: None)
+    )
+    return server
+
+
+def test_an_async_handler_is_awaited_and_a_dict_comes_back_as_json():
+    """Before addaix/ayn#11 the client read "<coroutine object ...>", and a dict's repr."""
+    mcp = _async_server().to_fastmcp()
+
+    async def then(client):
+        added = await client.call_tool("add", {"a": 2, "b": 3})
+        nothing = await client.call_tool("nothing", {})
+        return added, nothing
+
+    added, nothing = asyncio.run(_session(mcp, then))
+    assert json.loads(added.content[0].text) == {"sum": 5, "note": None}
+    assert nothing.content[0].text == "null"
+
+
+def test_the_json_rpc_handler_awaits_an_async_handler_in_or_out_of_an_event_loop():
+    handle = _async_server().to_json_rpc_handler()
+    request = {
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": "add", "arguments": {"a": 1, "b": 1}},
+    }
+    answer = handle(request)["result"]["content"][0]["text"]
+    assert json.loads(answer) == {"sum": 2, "note": None}
+
+    async def from_async_code():
+        return handle(request)
+
+    inside = asyncio.run(from_async_code())["result"]["content"][0]["text"]
+    assert json.loads(inside) == {"sum": 2, "note": None}
+
+
+def test_the_default_tool_of_an_agent_whose_name_has_a_space_is_a_valid_tool_name():
+    from ayn.controllers import GenericController
+    from ayn.core import AgentFramework, AgentMetadata, ControllerConfig
+    from ayn.mcp import controller_to_mcp_server
+
+    meta = AgentMetadata(
+        name="Research Agent (v2)", description="d", framework=AgentFramework.CUSTOM
+    )
+    server = controller_to_mcp_server(GenericController(meta, ControllerConfig()), meta)
+    assert server.tools[0].name == "Research_Agent_v2_invoke"
+
+
+def test_a_dict_holding_values_json_has_no_type_for_comes_back_as_json():
+    """Review 1 of addaix/ayn#12: a date or a model inside a dict fell back to the repr."""
+    import dataclasses
+    import datetime
+    import decimal
+
+    import pydantic
+
+    class Model(pydantic.BaseModel):
+        when: datetime.datetime
+
+    @dataclasses.dataclass
+    class Price:
+        amount: decimal.Decimal
+
+    result = {
+        "model": Model(when=datetime.datetime(2026, 1, 2, 3, 4)),
+        "price": Price(decimal.Decimal("9.90")),
+        "day": datetime.date(2026, 1, 2),
+    }
+    server = MCPServer("demo")
+    server.add_tool(MCPTool("get", "Get", {"type": "object"}, handler=lambda: result))
+    text = server.handle_call_tool("get", {})["content"][0]["text"]
+    assert json.loads(text) == {
+        "model": {"when": "2026-01-02T03:04:00"},
+        "price": {"amount": "9.90"},
+        "day": "2026-01-02",
+    }
+
+
+def test_a_valid_agent_name_is_kept_and_a_long_one_cut_to_fit():
+    from ayn.controllers import GenericController
+    from ayn.core import AgentFramework, AgentMetadata, ControllerConfig
+    from ayn.mcp import controller_to_mcp_server
+
+    def default_tool_name(name):
+        meta = AgentMetadata(name=name, description="d", framework=AgentFramework.CUSTOM)
+        controller = GenericController(meta, ControllerConfig())
+        return controller_to_mcp_server(controller, meta).tools[0].name
+
+    assert default_tool_name("_my.agent-1_") == "_my.agent-1__invoke"
+    long_name = default_tool_name("a" * 300)
+    assert len(long_name) == 128 and long_name.endswith("_invoke")
+
+
+def _text_of(result) -> str:
+    server = MCPServer("demo")
+    server.add_tool(MCPTool("get", "Get", {"type": "object"}, handler=lambda: result))
+    return server.handle_call_tool("get", {})["content"][0]["text"]
+
+
+def test_a_value_without_a_json_form_becomes_its_str_where_it_sits():
+    """Review 2 of addaix/ayn#12: one such value turned the whole result into a repr."""
+    import math
+    from unittest.mock import Mock
+
+    from ayn.core import AgentFramework, AgentMetadata
+
+    meta = AgentMetadata(name="a", description="d", framework=AgentFramework.CUSTOM)
+    out = json.loads(_text_of({"meta": meta, "score": math.nan, "m": Mock(), "ok": 1}))
+    assert out["meta"]["framework"] == "custom" and out["meta"]["name"] == "a"
+    assert out["score"] is None and out["ok"] == 1
+    assert out["m"].startswith("<Mock")  # an object answering every attribute: no loop
+
+
+def test_without_pydantic_the_stdlib_encoder_keeps_the_same_shape():
+    import dataclasses
+    import enum
+
+    from ayn.mcp.server import _stdlib_dumps
+
+    class Color(enum.Enum):
+        RED = "red"
+
+    @dataclasses.dataclass
+    class Holder:
+        color: Color
+        other: object
+
+    assert json.loads(_stdlib_dumps({"h": Holder(Color.RED, 1j), "s": {1}})) == {
+        "h": {"color": "red", "other": "1j"},
+        "s": [1],
+    }
+
+
+def test_an_async_handler_called_from_a_running_loop_sees_the_callers_context():
+    import contextvars
+
+    who = contextvars.ContextVar("who", default="unset")
+
+    async def whoami():
+        return who.get()
+
+    server = MCPServer("demo")
+    server.add_tool(MCPTool("whoami", "Who", {"type": "object"}, handler=whoami))
+
+    async def from_async_code():
+        who.set("caller")
+        return server.handle_call_tool("whoami", {})["content"][0]["text"]
+
+    assert asyncio.run(from_async_code()) == "caller"
