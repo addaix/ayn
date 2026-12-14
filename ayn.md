@@ -1,4 +1,4 @@
-> built 2026-12-13 10:07 UTC from c4f1cf8 (main) · ayn 0.0.5. Details: build_info.json
+> built 2026-12-14 03:40 UTC from 04e4594 (main) · ayn 0.0.6. Details: build_info.json
 
 # index.html.md
 
@@ -1513,7 +1513,11 @@ Add a tool to the server
 
 #### handle_call_tool(tool_name, arguments)
 
-Handle tools/call request
+Handle tools/call request.
+
+Synchronous: an `async def` handler runs to completion on a fresh event loop (in a
+worker thread when this is called from inside a running loop), so it cannot share
+that loop’s resources. To serve async handlers on one loop, use [`to_fastmcp()`](_autosummary/ayn.html.md#ayn.MCPServer.to_fastmcp).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1898,7 +1902,11 @@ Add a tool to the server
 
 #### handle_call_tool(tool_name, arguments)
 
-Handle tools/call request
+Handle tools/call request.
+
+Synchronous: an `async def` handler runs to completion on a fresh event loop (in a
+worker thread when this is called from inside a running loop), so it cannot share
+that loop’s resources. To serve async handlers on one loop, use [`to_fastmcp()`](_autosummary/ayn.mcp.html.md#ayn.mcp.MCPServer.to_fastmcp).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -2168,7 +2176,11 @@ Add a tool to the server
 
 #### handle_call_tool(tool_name, arguments)
 
-Handle tools/call request
+Handle tools/call request.
+
+Synchronous: an `async def` handler runs to completion on a fresh event loop (in a
+worker thread when this is called from inside a running loop), so it cannot share
+that loop’s resources. To serve async handlers on one loop, use [`to_fastmcp()`](_autosummary/ayn.mcp.server.html.md#ayn.mcp.server.MCPServer.to_fastmcp).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -2658,16 +2670,18 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-13 10:07 UTC** from commit <a href="https://github.com/addaix/ayn/commit/c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4"><code>c4f1cf8</code></a> on branch <code>main</code>, for **ayn 0.0.5** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-14 03:40 UTC** from commit <a href="https://github.com/addaix/ayn/commit/04e45944443e9cd4615ad4e1b93c3f4ce679bbdf"><code>04e4594</code></a> on branch <code>main</code>, for **ayn 0.0.6** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.6) is behind the latest release on PyPI (0.0.7): `pip install ayn` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/ayn/commit/c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4"><code>c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4</code></a> |
+| Commit              | <a href="https://github.com/addaix/ayn/commit/04e45944443e9cd4615ad4e1b93c3f4ce679bbdf"><code>04e45944443e9cd4615ad4e1b93c3f4ce679bbdf</code></a> |
 | Branch              | <code>main</code>                                                                                                                                 |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -2678,9 +2692,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/ayn</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/ayn/actions/runs/49096321958">49096321958</a>           |
+| Run          | <a href="https://github.com/addaix/ayn/actions/runs/49206745011">49206745011</a>           |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4</code> (in the history of the built commit) |
+| Event commit | <code>04e45944443e9cd4615ad4e1b93c3f4ce679bbdf</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2705,13 +2719,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ayn/0.0.5/">0.0.5</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/ayn/0.0.7/">0.0.7</a>, newer than the documented version (0.0.6).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/ayn && cd ayn
-git checkout c4f1cf8071379a3b2acbc4b8d4a87fd84e3710a4
+git checkout 04e45944443e9cd4615ad4e1b93c3f4ce679bbdf
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

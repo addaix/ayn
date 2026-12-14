@@ -58,7 +58,11 @@ Add a tool to the server
 
 #### handle_call_tool(tool_name, arguments)
 
-Handle tools/call request
+Handle tools/call request.
+
+Synchronous: an `async def` handler runs to completion on a fresh event loop (in a
+worker thread when this is called from inside a running loop), so it cannot share
+that loop’s resources. To serve async handlers on one loop, use [`to_fastmcp()`](#ayn.mcp.server.MCPServer.to_fastmcp).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

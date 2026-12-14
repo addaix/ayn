@@ -357,7 +357,10 @@
 <dl class="py method">
 <dt class="sig sig-object py" id="ayn.mcp.server.MCPServer.handle_call_tool">
 <span class="sig-name descname"><span class="pre">handle_call_tool</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tool_name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">arguments</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ayn/mcp/server.html#MCPServer.handle_call_tool"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#ayn.mcp.server.MCPServer.handle_call_tool" title="Link to this definition">¶</a></dt>
-<dd><p>Handle tools/call request</p>
+<dd><p>Handle tools/call request.</p>
+<p>Synchronous: an <code class="docutils literal notranslate"><span class="pre">async</span> <span class="pre">def</span></code> handler runs to completion on a fresh event loop (in a
+worker thread when this is called from inside a running loop), so it cannot share
+that loop’s resources. To serve async handlers on one loop, use <a class="reference internal" href="#ayn.mcp.server.MCPServer.to_fastmcp" title="ayn.mcp.server.MCPServer.to_fastmcp"><code class="xref py py-meth docutils literal notranslate"><span class="pre">to_fastmcp()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -551,7 +554,7 @@ connect to it. For a server a client can connect to, use <a class="reference int
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=3dab1201"></script>
+</div><script src="../_static/documentation_options.js?v=1d1a88ea"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
