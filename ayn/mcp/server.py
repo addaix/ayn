@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import concurrent.futures
+import dataclasses
+import datetime
+import decimal
 import inspect
 import json
+import os
 import re
+import uuid
 from typing import Any, Callable, List, Optional
 
 from ..controllers.base import AgentController
@@ -98,7 +104,12 @@ class MCPServer:
         return _result_text(_awaited(self._call(tool, arguments)))
 
     def handle_call_tool(self, tool_name: str, arguments: dict) -> dict:
-        """Handle tools/call request"""
+        """Handle tools/call request.
+
+        Synchronous: an ``async def`` handler runs to completion on a fresh event loop (in a
+        worker thread when this is called from inside a running loop), so it cannot share
+        that loop's resources. To serve async handlers on one loop, use :meth:`to_fastmcp`.
+        """
         for tool in self.tools:
             if tool.name == tool_name:
                 return {
@@ -195,23 +206,58 @@ class MCPServer:
 
 
 def _result_text(result: Any) -> str:
-    """A tool's result as the text an MCP client reads: a string as it is, anything JSON can
-    carry (a dict, a list, a number, ``None``) as JSON, anything else as ``str()``.
+    """A tool's result as the text an MCP client reads: a string as it is, anything else as
+    JSON (see :func:`_jsonable` for values JSON has no type for), and ``str()`` only when even
+    that fails (an arbitrary object, a circular container).
 
     >>> _result_text("hi"), _result_text({"a": [1, None]}), _result_text(None), _result_text(2.5)
     ('hi', '{"a": [1, null]}', 'null', '2.5')
-    >>> _result_text({1, 2}) in ("{1, 2}", "{2, 1}")
+    >>> import datetime
+    >>> _result_text({"when": datetime.date(2026, 1, 2), "ids": {3}})
+    '{"when": "2026-01-02", "ids": [3]}'
+    >>> _result_text(object()).startswith("<object object")
     True
     """
     if isinstance(result, str):
         return result
     try:
-        return json.dumps(result, ensure_ascii=False, allow_nan=False)
-    except (
-        TypeError,
-        ValueError,
-    ):  # not JSON (a set, an object), or a circular container
+        return json.dumps(result, ensure_ascii=False, allow_nan=False, default=_jsonable)
+    except (TypeError, ValueError):  # no JSON form, or a circular container
         return str(result)
+
+
+def _jsonable(obj: Any) -> Any:
+    """A JSON-ready stand-in for ``obj``, which :func:`json.dumps` cannot encode itself.
+
+    A pydantic model as its ``model_dump(mode="json")``, a dataclass instance as a dict, a
+    date or time as ISO 8601, a set as a list, bytes as UTF-8 text (else base64), and a
+    ``Decimal``, ``UUID`` or path as its ``str()``. Anything else raises ``TypeError``.
+
+    >>> import dataclasses, decimal, uuid
+    >>> @dataclasses.dataclass
+    ... class P:
+    ...     x: decimal.Decimal
+    >>> json.dumps(P(decimal.Decimal("1.10")), default=_jsonable)
+    '{"x": "1.10"}'
+    >>> _jsonable(b"\\xff"), _jsonable(uuid.UUID(int=1))
+    ('/w==', '00000000-0000-0000-0000-000000000001')
+    """
+    if hasattr(obj, "model_dump") and not isinstance(obj, type):  # pydantic v2
+        return obj.model_dump(mode="json")
+    if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+        return dataclasses.asdict(obj)
+    if isinstance(obj, (datetime.date, datetime.time)):  # datetime is a date
+        return obj.isoformat()
+    if isinstance(obj, (set, frozenset)):
+        return list(obj)
+    if isinstance(obj, (bytes, bytearray)):
+        try:
+            return bytes(obj).decode("utf-8")
+        except UnicodeDecodeError:
+            return base64.b64encode(obj).decode("ascii")
+    if isinstance(obj, (decimal.Decimal, uuid.UUID, os.PathLike)):
+        return str(obj)
+    raise TypeError(f"{type(obj).__name__} has no JSON form")
 
 
 def _awaited(result: Any) -> Any:
@@ -237,15 +283,22 @@ def _awaited(result: Any) -> Any:
 
 #: what an MCP tool name may hold (SEP-986): letters, digits, ``_``, ``-`` and ``.``
 _NOT_IN_TOOL_NAMES = re.compile(r"[^A-Za-z0-9_.-]+")
+#: the longest MCP tool name (SEP-986)
+_MAX_TOOL_NAME = 128
 
 
-def _tool_name_part(name: str) -> str:
-    """``name`` made fit for an MCP tool name: each run of other characters becomes ``_``.
+def _tool_name_part(name: str, *, max_len: int = _MAX_TOOL_NAME) -> str:
+    """``name`` made fit for (part of) an MCP tool name, at most ``max_len`` characters:
+    other characters at either end dropped, each run of them inside becoming ``_``. A name
+    that is already valid is kept as it is (cut to ``max_len``).
 
     >>> _tool_name_part("My Agent (v2)"), _tool_name_part("résumé bot"), _tool_name_part("  ")
     ('My_Agent_v2', 'r_sum_bot', 'agent')
+    >>> _tool_name_part("_private_"), _tool_name_part("abcdef", max_len=3)
+    ('_private_', 'abc')
     """
-    return _NOT_IN_TOOL_NAMES.sub("_", name).strip("_") or "agent"
+    inner = _NOT_IN_TOOL_NAMES.sub("_", _NOT_IN_TOOL_NAMES.sub(" ", name).strip())
+    return inner[:max_len] or "agent"
 
 
 def _schema_tool(server: MCPServer, tool: MCPTool):
@@ -317,7 +370,8 @@ def controller_to_mcp_server(
 
     # Add default invoke tool
     default_tool = MCPTool(
-        name=f"{_tool_name_part(metadata.name)}_invoke",
+        name=_tool_name_part(metadata.name, max_len=_MAX_TOOL_NAME - len("_invoke"))
+        + "_invoke",
         description=metadata.description,
         input_schema={
             "type": "object",

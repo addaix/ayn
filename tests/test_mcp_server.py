@@ -233,3 +233,48 @@ def test_the_default_tool_of_an_agent_whose_name_has_a_space_is_a_valid_tool_nam
     )
     server = controller_to_mcp_server(GenericController(meta, ControllerConfig()), meta)
     assert server.tools[0].name == "Research_Agent_v2_invoke"
+
+
+def test_a_dict_holding_values_json_has_no_type_for_comes_back_as_json():
+    """Review 1 of addaix/ayn#12: a date or a model inside a dict fell back to the repr."""
+    import dataclasses
+    import datetime
+    import decimal
+
+    import pydantic
+
+    class Model(pydantic.BaseModel):
+        when: datetime.datetime
+
+    @dataclasses.dataclass
+    class Price:
+        amount: decimal.Decimal
+
+    result = {
+        "model": Model(when=datetime.datetime(2026, 1, 2, 3, 4)),
+        "price": Price(decimal.Decimal("9.90")),
+        "day": datetime.date(2026, 1, 2),
+    }
+    server = MCPServer("demo")
+    server.add_tool(MCPTool("get", "Get", {"type": "object"}, handler=lambda: result))
+    text = server.handle_call_tool("get", {})["content"][0]["text"]
+    assert json.loads(text) == {
+        "model": {"when": "2026-01-02T03:04:00"},
+        "price": {"amount": "9.90"},
+        "day": "2026-01-02",
+    }
+
+
+def test_a_valid_agent_name_is_kept_and_a_long_one_cut_to_fit():
+    from ayn.controllers import GenericController
+    from ayn.core import AgentFramework, AgentMetadata, ControllerConfig
+    from ayn.mcp import controller_to_mcp_server
+
+    def default_tool_name(name):
+        meta = AgentMetadata(name=name, description="d", framework=AgentFramework.CUSTOM)
+        controller = GenericController(meta, ControllerConfig())
+        return controller_to_mcp_server(controller, meta).tools[0].name
+
+    assert default_tool_name("_my.agent-1_") == "_my.agent-1__invoke"
+    long_name = default_tool_name("a" * 300)
+    assert len(long_name) == 128 and long_name.endswith("_invoke")
