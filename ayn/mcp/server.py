@@ -3,16 +3,15 @@
 from __future__ import annotations
 
 import asyncio
-import base64
 import concurrent.futures
+import contextvars
 import dataclasses
 import datetime
-import decimal
+import enum
 import inspect
 import json
-import os
 import re
-import uuid
+import unicodedata
 from typing import Any, Callable, List, Optional
 
 from ..controllers.base import AgentController
@@ -98,8 +97,8 @@ class MCPServer:
         >>> async def add(a, b):
         ...     return {"sum": a + b}
         >>> server = MCPServer("demo")
-        >>> server._run_tool(MCPTool("add", "Add", {}, handler=add), {"a": 1, "b": 2})
-        '{"sum": 3}'
+        >>> json.loads(server._run_tool(MCPTool("add", "Add", {}, handler=add), {"a": 1, "b": 2}))
+        {'sum': 3}
         """
         return _result_text(_awaited(self._call(tool, arguments)))
 
@@ -207,57 +206,77 @@ class MCPServer:
 
 def _result_text(result: Any) -> str:
     """A tool's result as the text an MCP client reads: a string as it is, anything else as
-    JSON (see :func:`_jsonable` for values JSON has no type for), and ``str()`` only when even
-    that fails (an arbitrary object, a circular container).
+    JSON, a value JSON has no type for as its ``str()`` (where it sits; see
+    :func:`_dumps`), and the whole result's ``str()`` only when even that fails (a circular
+    container).
 
-    >>> _result_text("hi"), _result_text({"a": [1, None]}), _result_text(None), _result_text(2.5)
-    ('hi', '{"a": [1, null]}', 'null', '2.5')
-    >>> import datetime
-    >>> _result_text({"when": datetime.date(2026, 1, 2), "ids": {3}})
-    '{"when": "2026-01-02", "ids": [3]}'
-    >>> _result_text(object()).startswith("<object object")
-    True
+    >>> _result_text("hi"), _result_text(None), _result_text(2.5)
+    ('hi', 'null', '2.5')
+    >>> import datetime, enum
+    >>> class Color(enum.Enum):
+    ...     RED = "red"
+    >>> json.loads(_result_text({"when": datetime.date(2026, 1, 2), "ids": {3}, "c": Color.RED}))
+    {'when': '2026-01-02', 'ids': [3], 'c': 'red'}
+    >>> loop = []; loop.append(loop); _result_text(loop)
+    '[[...]]'
     """
     if isinstance(result, str):
         return result
     try:
-        return json.dumps(result, ensure_ascii=False, allow_nan=False, default=_jsonable)
-    except (TypeError, ValueError):  # no JSON form, or a circular container
+        return _dumps(result)
+    except (TypeError, ValueError):  # a circular container
         return str(result)
 
 
-def _jsonable(obj: Any) -> Any:
-    """A JSON-ready stand-in for ``obj``, which :func:`json.dumps` cannot encode itself.
+def _pydantic_dumps(value: Any) -> str:
+    """JSON through ``pydantic_core`` (as FastMCP serialises): pydantic models, dataclasses,
+    enums, dates, ``Decimal``, ``UUID`` and the like in their JSON form, ``NaN`` and
+    infinities as ``null``, bytes as base64, and any other value as its ``str()``."""
+    import pydantic_core
 
-    A pydantic model as its ``model_dump(mode="json")``, a dataclass instance as a dict, a
-    date or time as ISO 8601, a set as a list, bytes as UTF-8 text (else base64), and a
-    ``Decimal``, ``UUID`` or path as its ``str()``. Anything else raises ``TypeError``.
+    return pydantic_core.to_json(
+        value, fallback=str, inf_nan_mode="null", bytes_mode="base64"
+    ).decode()
 
-    >>> import dataclasses, decimal, uuid
+
+def _stdlib_dumps(value: Any) -> str:
+    """JSON through :mod:`json`, for when pydantic is not installed: a dataclass as a dict,
+    an enum as its value, a date or time as ISO 8601, a set as a list, any other value as
+    its ``str()``.
+
+    >>> import dataclasses
     >>> @dataclasses.dataclass
     ... class P:
-    ...     x: decimal.Decimal
-    >>> json.dumps(P(decimal.Decimal("1.10")), default=_jsonable)
-    '{"x": "1.10"}'
-    >>> _jsonable(b"\\xff"), _jsonable(uuid.UUID(int=1))
-    ('/w==', '00000000-0000-0000-0000-000000000001')
+    ...     x: object
+    >>> _stdlib_dumps({"p": P(x=1.5j), "s": {1}})
+    '{"p": {"x": "1.5j"}, "s": [1]}'
     """
-    if hasattr(obj, "model_dump") and not isinstance(obj, type):  # pydantic v2
-        return obj.model_dump(mode="json")
-    if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
-        return dataclasses.asdict(obj)
-    if isinstance(obj, (datetime.date, datetime.time)):  # datetime is a date
-        return obj.isoformat()
-    if isinstance(obj, (set, frozenset)):
-        return list(obj)
-    if isinstance(obj, (bytes, bytearray)):
-        try:
-            return bytes(obj).decode("utf-8")
-        except UnicodeDecodeError:
-            return base64.b64encode(obj).decode("ascii")
-    if isinstance(obj, (decimal.Decimal, uuid.UUID, os.PathLike)):
+
+    def default(obj: Any) -> Any:
+        if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+            # one level only: json recurses, so a field that cannot be copied is fine
+            return {f.name: getattr(obj, f.name) for f in dataclasses.fields(obj)}
+        if isinstance(obj, enum.Enum):
+            return obj.value
+        if isinstance(obj, (datetime.date, datetime.time)):  # datetime is a date
+            return obj.isoformat()
+        if isinstance(obj, (set, frozenset)):
+            return list(obj)
         return str(obj)
-    raise TypeError(f"{type(obj).__name__} has no JSON form")
+
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, default=default)
+
+
+def _mk_dumps():
+    try:
+        import pydantic_core  # noqa: F401
+    except ImportError:
+        return _stdlib_dumps
+    return _pydantic_dumps
+
+
+#: turns a tool's (non-string) result into JSON text
+_dumps = _mk_dumps()
 
 
 def _awaited(result: Any) -> Any:
@@ -278,7 +297,9 @@ def _awaited(result: Any) -> Any:
     except RuntimeError:
         return asyncio.run(wait())
     with concurrent.futures.ThreadPoolExecutor(1) as pool:
-        return pool.submit(asyncio.run, wait()).result()
+        # the caller's context (its ContextVars) goes with the call into the thread
+        run = contextvars.copy_context().run
+        return pool.submit(run, asyncio.run, wait()).result()
 
 
 #: what an MCP tool name may hold (SEP-986): letters, digits, ``_``, ``-`` and ``.``
@@ -289,14 +310,17 @@ _MAX_TOOL_NAME = 128
 
 def _tool_name_part(name: str, *, max_len: int = _MAX_TOOL_NAME) -> str:
     """``name`` made fit for (part of) an MCP tool name, at most ``max_len`` characters:
-    other characters at either end dropped, each run of them inside becoming ``_``. A name
+    accents dropped, other characters at either end dropped, each run of them inside
+    becoming ``_``. A name
     that is already valid is kept as it is (cut to ``max_len``).
 
     >>> _tool_name_part("My Agent (v2)"), _tool_name_part("résumé bot"), _tool_name_part("  ")
-    ('My_Agent_v2', 'r_sum_bot', 'agent')
+    ('My_Agent_v2', 'resume_bot', 'agent')
     >>> _tool_name_part("_private_"), _tool_name_part("abcdef", max_len=3)
     ('_private_', 'abc')
     """
+    decomposed = unicodedata.normalize("NFKD", name)  # é -> e + accent, ﬁ -> fi
+    name = "".join(c for c in decomposed if not unicodedata.combining(c))
     inner = _NOT_IN_TOOL_NAMES.sub("_", _NOT_IN_TOOL_NAMES.sub(" ", name).strip())
     return inner[:max_len] or "agent"
 
@@ -320,10 +344,13 @@ def _schema_tool(server: MCPServer, tool: MCPTool):
 
     class SchemaTool(Tool):
         async def run(self, arguments: dict[str, Any]) -> ToolResult:
-            # a sync handler runs off the event loop (as FastMCP does for its own tools), so
-            # one slow call does not hold up the others; what it returns that is awaitable
-            # (an `async def` handler's coroutine) is awaited here, on the loop
-            result = await anyio.to_thread.run_sync(server._call, tool, arguments)
+            # an `async def` handler is awaited on the loop; a sync one runs off it (as
+            # FastMCP does for its own tools), so one slow call does not hold up the others,
+            # and what it returns that is awaitable is then awaited on the loop
+            if inspect.iscoroutinefunction(tool.handler):
+                result = tool.handler(**arguments)
+            else:
+                result = await anyio.to_thread.run_sync(server._call, tool, arguments)
             if inspect.isawaitable(result):
                 result = await result
             return ToolResult(content=_result_text(result))

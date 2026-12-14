@@ -278,3 +278,61 @@ def test_a_valid_agent_name_is_kept_and_a_long_one_cut_to_fit():
     assert default_tool_name("_my.agent-1_") == "_my.agent-1__invoke"
     long_name = default_tool_name("a" * 300)
     assert len(long_name) == 128 and long_name.endswith("_invoke")
+
+
+def _text_of(result) -> str:
+    server = MCPServer("demo")
+    server.add_tool(MCPTool("get", "Get", {"type": "object"}, handler=lambda: result))
+    return server.handle_call_tool("get", {})["content"][0]["text"]
+
+
+def test_a_value_without_a_json_form_becomes_its_str_where_it_sits():
+    """Review 2 of addaix/ayn#12: one such value turned the whole result into a repr."""
+    import math
+    from unittest.mock import Mock
+
+    from ayn.core import AgentFramework, AgentMetadata
+
+    meta = AgentMetadata(name="a", description="d", framework=AgentFramework.CUSTOM)
+    out = json.loads(_text_of({"meta": meta, "score": math.nan, "m": Mock(), "ok": 1}))
+    assert out["meta"]["framework"] == "custom" and out["meta"]["name"] == "a"
+    assert out["score"] is None and out["ok"] == 1
+    assert out["m"].startswith("<Mock")  # an object answering every attribute: no loop
+
+
+def test_without_pydantic_the_stdlib_encoder_keeps_the_same_shape():
+    import dataclasses
+    import enum
+
+    from ayn.mcp.server import _stdlib_dumps
+
+    class Color(enum.Enum):
+        RED = "red"
+
+    @dataclasses.dataclass
+    class Holder:
+        color: Color
+        other: object
+
+    assert json.loads(_stdlib_dumps({"h": Holder(Color.RED, 1j), "s": {1}})) == {
+        "h": {"color": "red", "other": "1j"},
+        "s": [1],
+    }
+
+
+def test_an_async_handler_called_from_a_running_loop_sees_the_callers_context():
+    import contextvars
+
+    who = contextvars.ContextVar("who", default="unset")
+
+    async def whoami():
+        return who.get()
+
+    server = MCPServer("demo")
+    server.add_tool(MCPTool("whoami", "Who", {"type": "object"}, handler=whoami))
+
+    async def from_async_code():
+        who.set("caller")
+        return server.handle_call_tool("whoami", {})["content"][0]["text"]
+
+    assert asyncio.run(from_async_code()) == "caller"
