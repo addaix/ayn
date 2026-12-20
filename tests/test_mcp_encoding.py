@@ -63,6 +63,45 @@ def test_without_pydantic_the_stdlib_encoder_keeps_the_same_shape():
     }
 
 
+@pytest.mark.parametrize(
+    "td",
+    [
+        datetime.timedelta(seconds=59.123456),
+        datetime.timedelta(microseconds=1),
+        datetime.timedelta(seconds=123456.789012),
+        datetime.timedelta(days=3),
+        datetime.timedelta(days=400, hours=5),
+        datetime.timedelta(days=365),
+        datetime.timedelta(0),
+        datetime.timedelta(seconds=-1.5),
+        datetime.timedelta(days=-1),
+        datetime.timedelta(days=-400, seconds=7),
+    ],
+)
+def test_a_duration_is_written_as_pydantic_writes_it(td):
+    pydantic_core = pytest.importorskip("pydantic_core")
+    assert srv._iso_duration(td) == pydantic_core.to_json(td).decode().strip('"')
+
+
+def test_without_pydantic_deep_nesting_becomes_its_str_not_an_error(stdlib):
+    deep = []
+    for _ in range(5000):
+        deep = [deep]
+    assert srv._result_text(deep).startswith("[[")
+
+
+def test_without_the_fast_path_a_pydantic_model_is_json_not_its_repr():
+    pydantic = pytest.importorskip("pydantic")
+
+    class M(pydantic.BaseModel):
+        a: int
+        b: datetime.date
+
+    assert json.loads(
+        srv._stdlib_dumps({"m": M(a=1, b=datetime.date(2026, 1, 2))})
+    ) == {"m": {"a": 1, "b": "2026-01-02"}}
+
+
 def test_both_encoders_agree_on_the_common_cases():
     pytest.importorskip("pydantic_core")
     value = {k: v for k, v in VALUE.items() if k not in ("gen", "nested")}
@@ -105,6 +144,7 @@ def test_names_in_another_script_get_tool_names_of_their_own():
     assert a != b and a.startswith("agent_") and b.startswith("agent_")
     assert srv._tool_name_part("Агент v2").startswith("v2_")
     assert srv._tool_name_part("résumé bot") == "resume_bot"  # accents only: no hash
+    assert srv._tool_name_part("Søren") == "Soren"  # spelt out: no hash
     assert len(srv._tool_name_part("Агент" * 100, max_len=20)) <= 20
 
 

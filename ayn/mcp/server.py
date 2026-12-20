@@ -227,7 +227,7 @@ def _result_text(result: Any) -> str:
         return result
     try:
         text = _dumps(result)
-    except (TypeError, ValueError):  # a circular container
+    except (TypeError, ValueError, RecursionError):  # circular, or nested too deep
         return str(result)
     # a value whose JSON form is a string (a path, a date, an enum, an object) is that
     # string, as a tool returning it means, not a quoted JSON literal
@@ -246,21 +246,31 @@ def _pydantic_dumps(value: Any) -> str:
 
 
 def _iso_duration(td: datetime.timedelta) -> str:
-    """A ``timedelta`` as ISO 8601, as pydantic writes it.
+    """A ``timedelta`` as ISO 8601, as pydantic writes it (365-day years, exact
+    microseconds, zero parts left out).
 
     >>> _iso_duration(datetime.timedelta(days=1, seconds=3661.5)), _iso_duration(datetime.timedelta(0))
     ('P1DT1H1M1.5S', 'PT0S')
+    >>> _iso_duration(datetime.timedelta(days=400, hours=5)), _iso_duration(datetime.timedelta(microseconds=-1))
+    ('P1Y35DT5H', '-PT0.000001S')
     """
     sign = "-" if td < datetime.timedelta(0) else ""
     td = abs(td)
+    years, days = divmod(td.days, 365)
     hours, rest = divmod(td.seconds, 3600)
     minutes, seconds = divmod(rest, 60)
-    secs = seconds + td.microseconds / 1e6
-    out = f"{sign}P" + (f"{td.days}D" if td.days else "") + "T"
-    out += (f"{hours}H" if hours else "") + (f"{minutes}M" if minutes else "")
-    if secs or out.endswith("T"):
-        out += (f"{secs:g}" if td.microseconds else f"{seconds}") + "S"
-    return out
+    date = (f"{years}Y" if years else "") + (f"{days}D" if days else "")
+    secs = f"{seconds}" + (
+        f".{td.microseconds:06d}".rstrip("0") if td.microseconds else ""
+    )
+    time = (
+        (f"{hours}H" if hours else "")
+        + (f"{minutes}M" if minutes else "")
+        + (f"{secs}S" if seconds or td.microseconds else "")
+    )
+    if not date and not time:
+        return "PT0S"
+    return f"{sign}P{date}" + (f"T{time}" if time else "")
 
 
 def _json_ready(value: Any, seen: frozenset = frozenset()) -> Any:
@@ -300,9 +310,11 @@ def _stdlib_dumps(value: Any) -> str:
     """JSON through :mod:`json`, for when pydantic is not installed: a dataclass as a dict,
     an enum as its value, a date or time as ISO 8601, a set as a list, any other value as
     its ``str()``; a non-finite float as ``null``, any key as a string, bytes as base64, a
-    ``timedelta`` as ISO 8601. Known differences from the pydantic path: an aware datetime
-    keeps its offset as Python writes it (``+00:00``, where pydantic writes ``Z``), and a
-    ``None`` key is ``"null"`` (pydantic: ``"None"``).
+    ``timedelta`` as ISO 8601, a pydantic model by its ``model_dump``. Known differences from
+    the pydantic path: an aware datetime keeps its offset as Python writes it (``+00:00``,
+    where pydantic writes ``Z``); a ``None`` key is ``"null"`` (pydantic: ``"None"``); and two
+    keys that become one string (``1`` and ``"1"``) keep only the last value, where pydantic
+    writes both (a JSON reader keeps only the last one anyway).
 
     >>> import dataclasses
     >>> @dataclasses.dataclass
@@ -320,6 +332,11 @@ def _stdlib_dumps(value: Any) -> str:
             )
         if isinstance(obj, enum.Enum):
             return _json_ready(obj.value)
+        if callable(getattr(obj, "model_dump", None)) and not isinstance(obj, type):
+            try:  # a pydantic model, on a pydantic-core too old for the fast path
+                return _json_ready(obj.model_dump(mode="json"))
+            except Exception:  # noqa: BLE001 (an object answering every attribute)
+                return str(obj)
         if isinstance(obj, (datetime.date, datetime.time)):  # datetime is a date
             return obj.isoformat()
         return str(obj)
@@ -372,6 +389,29 @@ _NOT_IN_TOOL_NAMES = re.compile(r"[^A-Za-z0-9_.-]+")
 _MAX_TOOL_NAME = 128
 
 
+#: Latin letters with no decomposition into a base letter and an accent
+_LATIN_LETTERS = str.maketrans(
+    {
+        "ø": "o",
+        "Ø": "O",
+        "æ": "ae",
+        "Æ": "AE",
+        "œ": "oe",
+        "Œ": "OE",
+        "ß": "ss",
+        "ł": "l",
+        "Ł": "L",
+        "đ": "d",
+        "Đ": "D",
+        "ð": "d",
+        "Ð": "D",
+        "þ": "th",
+        "Þ": "Th",
+        "ı": "i",
+    }
+)
+
+
 def _tool_name_part(name: str, *, max_len: int = _MAX_TOOL_NAME) -> str:
     """``name`` made fit for (part of) an MCP tool name, at most ``max_len`` characters:
     accents dropped, other characters at either end dropped, each run of them inside
@@ -387,8 +427,14 @@ def _tool_name_part(name: str, *, max_len: int = _MAX_TOOL_NAME) -> str:
 
     >>> _tool_name_part("Агент v2") != _tool_name_part("Бот v2")
     True
+
+    Latin letters without an accent to drop are spelt out, with no hash:
+
+    >>> _tool_name_part("Søren"), _tool_name_part("Ølstue bot"), _tool_name_part("Straße")
+    ('Soren', 'Olstue_bot', 'Strasse')
     """
     original = name
+    name = name.translate(_LATIN_LETTERS)  # letters NFKD leaves whole: ø -> o, æ -> ae
     decomposed = unicodedata.normalize("NFKD", name)  # é -> e + accent, ﬁ -> fi
     name = "".join(c for c in decomposed if not unicodedata.combining(c))
     inner = _NOT_IN_TOOL_NAMES.sub("_", _NOT_IN_TOOL_NAMES.sub(" ", name).strip())
