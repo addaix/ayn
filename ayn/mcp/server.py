@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import concurrent.futures
 import contextvars
 import dataclasses
 import datetime
 import enum
+import hashlib
 import inspect
 import json
+import math
 import re
 import unicodedata
 from typing import Any, Callable, List, Optional
@@ -223,9 +226,12 @@ def _result_text(result: Any) -> str:
     if isinstance(result, str):
         return result
     try:
-        return _dumps(result)
+        text = _dumps(result)
     except (TypeError, ValueError):  # a circular container
         return str(result)
+    # a value whose JSON form is a string (a path, a date, an enum, an object) is that
+    # string, as a tool returning it means, not a quoted JSON literal
+    return json.loads(text) if text.startswith('"') else text
 
 
 def _pydantic_dumps(value: Any) -> str:
@@ -239,10 +245,64 @@ def _pydantic_dumps(value: Any) -> str:
     ).decode()
 
 
+def _iso_duration(td: datetime.timedelta) -> str:
+    """A ``timedelta`` as ISO 8601, as pydantic writes it.
+
+    >>> _iso_duration(datetime.timedelta(days=1, seconds=3661.5)), _iso_duration(datetime.timedelta(0))
+    ('P1DT1H1M1.5S', 'PT0S')
+    """
+    sign = "-" if td < datetime.timedelta(0) else ""
+    td = abs(td)
+    hours, rest = divmod(td.seconds, 3600)
+    minutes, seconds = divmod(rest, 60)
+    secs = seconds + td.microseconds / 1e6
+    out = f"{sign}P" + (f"{td.days}D" if td.days else "") + "T"
+    out += (f"{hours}H" if hours else "") + (f"{minutes}M" if minutes else "")
+    if secs or out.endswith("T"):
+        out += (f"{secs:g}" if td.microseconds else f"{seconds}") + "S"
+    return out
+
+
+def _json_ready(value: Any, seen: frozenset = frozenset()) -> Any:
+    """*value* with what :mod:`json` refuses made like pydantic's JSON form: a non-finite
+    float as ``None``, a key as a string, bytes as base64, a ``timedelta`` as ISO 8601, a
+    tuple, set or generator as a list. Other values are left for ``default``.
+    """
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, (bytes, bytearray)):
+        return base64.b64encode(bytes(value)).decode()
+    if isinstance(value, datetime.timedelta):
+        return _iso_duration(value)
+    if isinstance(value, (dict, list, tuple, set, frozenset)) or inspect.isgenerator(
+        value
+    ):
+        if id(value) in seen:
+            raise ValueError("circular reference")
+        seen = seen | {id(value)}
+        if isinstance(value, dict):
+            return {_json_key(k): _json_ready(v, seen) for k, v in value.items()}
+        return [_json_ready(v, seen) for v in value]
+    return value
+
+
+def _json_key(key: Any) -> str:
+    if isinstance(key, str):
+        return key
+    if isinstance(key, enum.Enum):
+        key = key.value
+    if isinstance(key, bool) or key is None:
+        return json.dumps(key)  # true, false, null: as json writes them
+    return str(key)
+
+
 def _stdlib_dumps(value: Any) -> str:
     """JSON through :mod:`json`, for when pydantic is not installed: a dataclass as a dict,
     an enum as its value, a date or time as ISO 8601, a set as a list, any other value as
-    its ``str()``.
+    its ``str()``; a non-finite float as ``null``, any key as a string, bytes as base64, a
+    ``timedelta`` as ISO 8601. Known differences from the pydantic path: an aware datetime
+    keeps its offset as Python writes it (``+00:00``, where pydantic writes ``Z``), and a
+    ``None`` key is ``"null"`` (pydantic: ``"None"``).
 
     >>> import dataclasses
     >>> @dataclasses.dataclass
@@ -255,22 +315,26 @@ def _stdlib_dumps(value: Any) -> str:
     def default(obj: Any) -> Any:
         if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
             # one level only: json recurses, so a field that cannot be copied is fine
-            return {f.name: getattr(obj, f.name) for f in dataclasses.fields(obj)}
+            return _json_ready(
+                {f.name: getattr(obj, f.name) for f in dataclasses.fields(obj)}
+            )
         if isinstance(obj, enum.Enum):
-            return obj.value
+            return _json_ready(obj.value)
         if isinstance(obj, (datetime.date, datetime.time)):  # datetime is a date
             return obj.isoformat()
-        if isinstance(obj, (set, frozenset)):
-            return list(obj)
         return str(obj)
 
-    return json.dumps(value, ensure_ascii=False, allow_nan=False, default=default)
+    return json.dumps(
+        _json_ready(value), ensure_ascii=False, allow_nan=False, default=default
+    )
 
 
 def _mk_dumps():
+    """The pydantic encoder when ``pydantic_core`` is installed and recent enough to take
+    its options (``inf_nan_mode`` came with about 2.16, pydantic 2.6), else the stdlib one."""
     try:
-        import pydantic_core  # noqa: F401
-    except ImportError:
+        _pydantic_dumps(0)
+    except (ImportError, TypeError):
         return _stdlib_dumps
     return _pydantic_dumps
 
@@ -318,10 +382,21 @@ def _tool_name_part(name: str, *, max_len: int = _MAX_TOOL_NAME) -> str:
     ('My_Agent_v2', 'resume_bot', 'agent')
     >>> _tool_name_part("_private_"), _tool_name_part("abcdef", max_len=3)
     ('_private_', 'abc')
+
+    A name in another script keeps what is left of it and gains a short hash of the whole:
+
+    >>> _tool_name_part("Агент v2") != _tool_name_part("Бот v2")
+    True
     """
+    original = name
     decomposed = unicodedata.normalize("NFKD", name)  # é -> e + accent, ﬁ -> fi
     name = "".join(c for c in decomposed if not unicodedata.combining(c))
     inner = _NOT_IN_TOOL_NAMES.sub("_", _NOT_IN_TOOL_NAMES.sub(" ", name).strip())
+    if any(c.isalnum() and not c.isascii() for c in name):
+        # letters of another script were dropped: two such names would meet in one tool
+        # name ("Агент" and "Бот" both "agent"), so a short hash of the name tells them apart
+        tag = hashlib.sha256(original.encode()).hexdigest()[:8]
+        inner = f"{(inner or 'agent')[: max_len - len(tag) - 1]}_{tag}"
     return inner[:max_len] or "agent"
 
 

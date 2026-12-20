@@ -139,7 +139,9 @@ def test_a_tool_without_a_handler_runs_the_controller():
         return await client.call_tool("go", {"x": 3})
 
     out = asyncio.run(_session(server.to_fastmcp(), then))
-    assert json.loads(out.content[0].text) == {"echo": {"x": 3}}  # JSON, not a repr (#11)
+    assert json.loads(out.content[0].text) == {
+        "echo": {"x": 3}
+    }  # JSON, not a repr (#11)
 
 
 def test_a_slow_sync_handler_does_not_hold_up_the_other_calls():
@@ -271,7 +273,9 @@ def test_a_valid_agent_name_is_kept_and_a_long_one_cut_to_fit():
     from ayn.mcp import controller_to_mcp_server
 
     def default_tool_name(name):
-        meta = AgentMetadata(name=name, description="d", framework=AgentFramework.CUSTOM)
+        meta = AgentMetadata(
+            name=name, description="d", framework=AgentFramework.CUSTOM
+        )
         controller = GenericController(meta, ControllerConfig())
         return controller_to_mcp_server(controller, meta).tools[0].name
 
@@ -298,26 +302,6 @@ def test_a_value_without_a_json_form_becomes_its_str_where_it_sits():
     assert out["meta"]["framework"] == "custom" and out["meta"]["name"] == "a"
     assert out["score"] is None and out["ok"] == 1
     assert out["m"].startswith("<Mock")  # an object answering every attribute: no loop
-
-
-def test_without_pydantic_the_stdlib_encoder_keeps_the_same_shape():
-    import dataclasses
-    import enum
-
-    from ayn.mcp.server import _stdlib_dumps
-
-    class Color(enum.Enum):
-        RED = "red"
-
-    @dataclasses.dataclass
-    class Holder:
-        color: Color
-        other: object
-
-    assert json.loads(_stdlib_dumps({"h": Holder(Color.RED, 1j), "s": {1}})) == {
-        "h": {"color": "red", "other": "1j"},
-        "s": [1],
-    }
 
 
 def test_an_async_handler_called_from_a_running_loop_sees_the_callers_context():

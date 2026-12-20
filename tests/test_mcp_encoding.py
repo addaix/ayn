@@ -1,0 +1,134 @@
+"""How a tool's result becomes MCP text, with and without pydantic (addaix/ayn#13).
+
+No py2mcp needed: these run wherever ayn is installed.
+"""
+
+import datetime
+import enum
+import json
+import math
+import pathlib
+import threading
+
+import pytest
+
+from ayn.mcp import server as srv
+
+
+class Color(enum.Enum):
+    RED = "red"
+
+
+VALUE = {
+    "nan": math.nan,
+    "inf": [math.inf, -math.inf],
+    "bytes": b"\x00hi",
+    "td": datetime.timedelta(days=1, seconds=3661.5),
+    "tuple": (1, 2),
+    "gen": (i for i in range(3)),
+    "nested": {("a", 1): 1, Color.RED: 2, 3: 3, True: 4},
+    "when": datetime.date(2026, 1, 2),
+}
+
+
+@pytest.fixture
+def stdlib(monkeypatch):
+    """The encoder used without pydantic."""
+    monkeypatch.setattr(srv, "_dumps", srv._stdlib_dumps)
+
+
+def test_without_pydantic_what_json_refuses_still_comes_back_as_json(stdlib):
+    out = json.loads(srv._result_text(dict(VALUE, gen=(i for i in range(3)))))
+    assert out["nan"] is None and out["inf"] == [None, None]
+    assert out["bytes"] == "AGhp"  # base64
+    assert out["td"] == "P1DT1H1M1.5S"
+    assert out["tuple"] == [1, 2] and out["gen"] == [0, 1, 2]
+    assert out["nested"] == {"('a', 1)": 1, "red": 2, "3": 3, "true": 4}
+    assert out["when"] == "2026-01-02"
+
+
+def test_without_pydantic_the_stdlib_encoder_keeps_the_same_shape():
+    import dataclasses
+
+    from ayn.mcp.server import _stdlib_dumps
+
+    @dataclasses.dataclass
+    class Holder:
+        color: Color
+        other: object
+
+    assert json.loads(_stdlib_dumps({"h": Holder(Color.RED, 1j), "s": {1}})) == {
+        "h": {"color": "red", "other": "1j"},
+        "s": [1],
+    }
+
+
+def test_both_encoders_agree_on_the_common_cases():
+    pytest.importorskip("pydantic_core")
+    value = {k: v for k, v in VALUE.items() if k not in ("gen", "nested")}
+    assert json.loads(srv._pydantic_dumps(value)) == json.loads(
+        srv._stdlib_dumps(value)
+    )
+
+
+def test_without_pydantic_a_circular_value_becomes_its_str(stdlib):
+    loop = []
+    loop.append(loop)
+    assert srv._result_text(loop) == "[[...]]"
+
+
+@pytest.mark.parametrize("encoder", ["stdlib", "pydantic"])
+def test_a_top_level_value_whose_json_is_a_string_is_that_string(encoder, monkeypatch):
+    if encoder == "pydantic":
+        pytest.importorskip("pydantic_core")
+    else:
+        monkeypatch.setattr(srv, "_dumps", srv._stdlib_dumps)
+    assert srv._result_text(pathlib.PurePosixPath("/x")) == "/x"
+    assert srv._result_text(Color.RED) == "red"
+    assert srv._result_text(datetime.date(2026, 1, 2)) == "2026-01-02"
+    assert srv._result_text(
+        {"p": pathlib.PurePosixPath("/x")}
+    ) == '{"p": "/x"}'.replace(" ", "" if encoder == "pydantic" else " ")
+    assert srv._result_text(3) == "3"
+
+
+def test_a_pydantic_too_old_for_the_options_falls_back_to_the_stdlib(monkeypatch):
+    def refuses(value):
+        raise TypeError("unexpected keyword argument 'inf_nan_mode'")
+
+    monkeypatch.setattr(srv, "_pydantic_dumps", refuses)
+    assert srv._mk_dumps() is srv._stdlib_dumps
+
+
+def test_names_in_another_script_get_tool_names_of_their_own():
+    a, b = srv._tool_name_part("Агент"), srv._tool_name_part("Бот")
+    assert a != b and a.startswith("agent_") and b.startswith("agent_")
+    assert srv._tool_name_part("Агент v2").startswith("v2_")
+    assert srv._tool_name_part("résumé bot") == "resume_bot"  # accents only: no hash
+    assert len(srv._tool_name_part("Агент" * 100, max_len=20)) <= 20
+
+
+def test_an_async_handler_runs_on_the_loop_thread():
+    pytest.importorskip("py2mcp")
+    import asyncio
+
+    from fastmcp import Client
+
+    from ayn.mcp import MCPServer, MCPTool
+
+    seen = {}
+
+    async def where():
+        seen["thread"] = threading.get_ident()
+        return "ok"
+
+    server = MCPServer("demo")
+    server.add_tool(MCPTool("where", "Where", {"type": "object"}, handler=where))
+
+    async def go():
+        seen["loop"] = threading.get_ident()
+        async with Client(server.to_fastmcp()) as client:
+            return await client.call_tool("where", {})
+
+    asyncio.run(go())
+    assert seen["thread"] == seen["loop"]
