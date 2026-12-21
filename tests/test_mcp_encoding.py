@@ -89,17 +89,28 @@ def test_deep_nesting_becomes_text_not_an_error(depth, stdlib):
     for _ in range(depth):
         deep = [deep]
     text = srv._result_text(deep)
-    if depth <= 5000:  # str() still reaches the bottom: the text is the list's own form
-        assert text.startswith("[[")
+    try:  # where str() itself reaches the bottom (3.12+ at 5,000), the text is its form
+        str(deep)
+    except RecursionError:
+        assert text == srv._TOO_DEEP
     else:
-        assert text.startswith("[[") or text == srv._TOO_DEEP
+        assert text.startswith("[[")
 
 
 def test_a_mock_like_object_is_its_str_on_both_paths():
     from unittest import mock
 
     m = mock.Mock()
-    assert srv._stdlib_dumps({"x": m}) == '{"x": ' + json.dumps(str(m)) + "}"
+    assert json.loads(srv._stdlib_dumps({"x": m})) == {"x": str(m)}
+    pytest.importorskip("pydantic_core")
+    assert json.loads(srv._pydantic_dumps({"x": m})) == {"x": str(m)}
+
+
+def test_a_root_model_is_its_root_on_both_paths():
+    pydantic = pytest.importorskip("pydantic")
+    value = {"xs": pydantic.RootModel[list[int]]([1, 2]), "n": pydantic.RootModel[int](3)}
+    assert json.loads(srv._stdlib_dumps(value)) == {"xs": [1, 2], "n": 3}
+    assert json.loads(srv._pydantic_dumps(value)) == {"xs": [1, 2], "n": 3}
 
 
 @pytest.mark.parametrize("letter, base", [("Ƒ", "F"), ("ƒ", "f"), ("ǝ", "e"), ("Ǝ", "E")])
