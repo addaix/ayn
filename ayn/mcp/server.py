@@ -207,6 +207,10 @@ class MCPServer:
         return handler
 
 
+#: what a tool's result reads as when it is nested too deep for JSON and for ``str()``
+_TOO_DEEP = "<result nested too deep to show>"
+
+
 def _result_text(result: Any) -> str:
     """A tool's result as the text an MCP client reads: a string as it is, anything else as
     JSON, a value JSON has no type for as its ``str()`` (where it sits; see
@@ -228,7 +232,10 @@ def _result_text(result: Any) -> str:
     try:
         text = _dumps(result)
     except (TypeError, ValueError, RecursionError):  # circular, or nested too deep
-        return str(result)
+        try:
+            return str(result)
+        except RecursionError:  # too deep even for repr
+            return _TOO_DEEP
     # a value whose JSON form is a string (a path, a date, an enum, an object) is that
     # string, as a tool returning it means, not a quoted JSON literal
     return json.loads(text) if text.startswith('"') else text
@@ -332,11 +339,12 @@ def _stdlib_dumps(value: Any) -> str:
             )
         if isinstance(obj, enum.Enum):
             return _json_ready(obj.value)
-        if callable(getattr(obj, "model_dump", None)) and not isinstance(obj, type):
-            try:  # a pydantic model, on a pydantic-core too old for the fast path
-                return _json_ready(obj.model_dump(mode="json"))
-            except Exception:  # noqa: BLE001 (an object answering every attribute)
-                return str(obj)
+        try:  # a pydantic model, on a pydantic-core too old for the fast path
+            dump = None if isinstance(obj, type) else getattr(obj, "model_dump", None)
+            if callable(dump):
+                return _json_ready(dump(mode="json"))
+        except Exception:  # noqa: BLE001 (an object whose attributes raise, or answer anything)
+            return str(obj)
         if isinstance(obj, (datetime.date, datetime.time)):  # datetime is a date
             return obj.isoformat()
         return str(obj)
@@ -408,6 +416,17 @@ _LATIN_LETTERS = str.maketrans(
         "þ": "th",
         "Þ": "Th",
         "ı": "i",
+        "ẞ": "SS",
+        "ħ": "h",
+        "Ħ": "H",
+        "ŋ": "n",
+        "Ŋ": "N",
+        "ŧ": "t",
+        "Ŧ": "T",
+        "ə": "e",
+        "Ə": "E",
+        "ĸ": "k",
+        "ƒ": "f",
     }
 )
 

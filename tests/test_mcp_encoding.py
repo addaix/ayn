@@ -83,11 +83,34 @@ def test_a_duration_is_written_as_pydantic_writes_it(td):
     assert srv._iso_duration(td) == pydantic_core.to_json(td).decode().strip('"')
 
 
-def test_without_pydantic_deep_nesting_becomes_its_str_not_an_error(stdlib):
+@pytest.mark.parametrize("depth", [5000, 100_000])
+def test_deep_nesting_becomes_text_not_an_error(depth, stdlib):
     deep = []
-    for _ in range(5000):
+    for _ in range(depth):
         deep = [deep]
-    assert srv._result_text(deep).startswith("[[")
+    text = srv._result_text(deep)
+    assert text.startswith("[[") or text == srv._TOO_DEEP
+
+
+@pytest.mark.parametrize("depth", [100_000])
+def test_deep_nesting_with_pydantic_becomes_text_not_an_error(depth):
+    pytest.importorskip("pydantic_core")
+    deep = {}
+    for _ in range(depth):
+        deep = {"a": deep}
+    text = srv._result_text(deep)
+    assert text.startswith("{") or text == srv._TOO_DEEP
+
+
+def test_an_object_whose_attributes_raise_is_its_str(stdlib):
+    class Odd:
+        def __getattr__(self, name):
+            raise RuntimeError("no")
+
+        def __str__(self):
+            return "odd"
+
+    assert srv._result_text({"x": Odd()}) == '{"x": "odd"}'
 
 
 def test_without_the_fast_path_a_pydantic_model_is_json_not_its_repr():
@@ -145,6 +168,10 @@ def test_names_in_another_script_get_tool_names_of_their_own():
     assert srv._tool_name_part("Агент v2").startswith("v2_")
     assert srv._tool_name_part("résumé bot") == "resume_bot"  # accents only: no hash
     assert srv._tool_name_part("Søren") == "Soren"  # spelt out: no hash
+    assert (
+        srv._tool_name_part("STRAẞE") == "STRASSE"
+        and srv._tool_name_part("Ħaġar") == "Hagar"
+    )
     assert len(srv._tool_name_part("Агент" * 100, max_len=20)) <= 20
 
 
