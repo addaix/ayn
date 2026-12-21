@@ -89,7 +89,22 @@ def test_deep_nesting_becomes_text_not_an_error(depth, stdlib):
     for _ in range(depth):
         deep = [deep]
     text = srv._result_text(deep)
-    assert text.startswith("[[") or text == srv._TOO_DEEP
+    if depth <= 5000:  # str() still reaches the bottom: the text is the list's own form
+        assert text.startswith("[[")
+    else:
+        assert text.startswith("[[") or text == srv._TOO_DEEP
+
+
+def test_a_mock_like_object_is_its_str_on_both_paths():
+    from unittest import mock
+
+    m = mock.Mock()
+    assert srv._stdlib_dumps({"x": m}) == '{"x": ' + json.dumps(str(m)) + "}"
+
+
+@pytest.mark.parametrize("letter, base", [("Ƒ", "F"), ("ƒ", "f"), ("ǝ", "e"), ("Ǝ", "E")])
+def test_latin_letters_with_no_decomposition_become_their_base(letter, base):
+    assert srv._tool_name_part("a" + letter) == srv._tool_name_part("a" + base)
 
 
 @pytest.mark.parametrize("depth", [100_000])

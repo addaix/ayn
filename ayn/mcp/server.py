@@ -215,7 +215,7 @@ def _result_text(result: Any) -> str:
     """A tool's result as the text an MCP client reads: a string as it is, anything else as
     JSON, a value JSON has no type for as its ``str()`` (where it sits; see
     :func:`_dumps`), and the whole result's ``str()`` only when even that fails (a circular
-    container).
+    container), and :data:`_TOO_DEEP` when it is nested too deep even for ``str()``.
 
     >>> _result_text("hi"), _result_text(None), _result_text(2.5)
     ('hi', 'null', '2.5')
@@ -341,10 +341,11 @@ def _stdlib_dumps(value: Any) -> str:
             return _json_ready(obj.value)
         try:  # a pydantic model, on a pydantic-core too old for the fast path
             dump = None if isinstance(obj, type) else getattr(obj, "model_dump", None)
-            if callable(dump):
-                return _json_ready(dump(mode="json"))
+            dumped = dump(mode="json") if callable(dump) else None
         except Exception:  # noqa: BLE001 (an object whose attributes raise, or answer anything)
             return str(obj)
+        if isinstance(dumped, dict):  # a model's dump; an object that answers anything
+            return _json_ready(dumped)  # (a Mock) is its str(), as on the pydantic path
         if isinstance(obj, (datetime.date, datetime.time)):  # datetime is a date
             return obj.isoformat()
         return str(obj)
@@ -418,6 +419,10 @@ _LATIN_LETTERS = str.maketrans(
         "ı": "i",
         "ẞ": "SS",
         "ħ": "h",
+        "ƒ": "f",
+        "Ƒ": "F",
+        "ǝ": "e",
+        "Ǝ": "E",
         "Ħ": "H",
         "ŋ": "n",
         "Ŋ": "N",
