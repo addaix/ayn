@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import concurrent.futures
 import contextvars
 import dataclasses
 import datetime
 import enum
+import hashlib
 import inspect
 import json
+import math
 import re
 import unicodedata
 from typing import Any, Callable, List, Optional
@@ -204,6 +207,10 @@ class MCPServer:
         return handler
 
 
+#: what a tool's result reads as when it is nested too deep for JSON and for ``str()``
+_TOO_DEEP = "<result nested too deep to show>"
+
+
 def _result_text(result: Any) -> str:
     """A tool's result as the text an MCP client reads: a string as it is, anything else as
     JSON, a value JSON has no type for as its ``str()`` (where it sits; see
@@ -223,9 +230,15 @@ def _result_text(result: Any) -> str:
     if isinstance(result, str):
         return result
     try:
-        return _dumps(result)
-    except (TypeError, ValueError):  # a circular container
-        return str(result)
+        text = _dumps(result)
+    except (TypeError, ValueError, RecursionError):  # circular, or nested too deep
+        try:
+            return str(result)
+        except RecursionError:  # too deep even for repr
+            return _TOO_DEEP
+    # a value whose JSON form is a string (a path, a date, an enum, an object) is that
+    # string, as a tool returning it means, not a quoted JSON literal
+    return json.loads(text) if text.startswith('"') else text
 
 
 def _pydantic_dumps(value: Any) -> str:
@@ -239,10 +252,76 @@ def _pydantic_dumps(value: Any) -> str:
     ).decode()
 
 
+def _iso_duration(td: datetime.timedelta) -> str:
+    """A ``timedelta`` as ISO 8601, as pydantic writes it (365-day years, exact
+    microseconds, zero parts left out).
+
+    >>> _iso_duration(datetime.timedelta(days=1, seconds=3661.5)), _iso_duration(datetime.timedelta(0))
+    ('P1DT1H1M1.5S', 'PT0S')
+    >>> _iso_duration(datetime.timedelta(days=400, hours=5)), _iso_duration(datetime.timedelta(microseconds=-1))
+    ('P1Y35DT5H', '-PT0.000001S')
+    """
+    sign = "-" if td < datetime.timedelta(0) else ""
+    td = abs(td)
+    years, days = divmod(td.days, 365)
+    hours, rest = divmod(td.seconds, 3600)
+    minutes, seconds = divmod(rest, 60)
+    date = (f"{years}Y" if years else "") + (f"{days}D" if days else "")
+    secs = f"{seconds}" + (
+        f".{td.microseconds:06d}".rstrip("0") if td.microseconds else ""
+    )
+    time = (
+        (f"{hours}H" if hours else "")
+        + (f"{minutes}M" if minutes else "")
+        + (f"{secs}S" if seconds or td.microseconds else "")
+    )
+    if not date and not time:
+        return "PT0S"
+    return f"{sign}P{date}" + (f"T{time}" if time else "")
+
+
+def _json_ready(value: Any, seen: frozenset = frozenset()) -> Any:
+    """*value* with what :mod:`json` refuses made like pydantic's JSON form: a non-finite
+    float as ``None``, a key as a string, bytes as base64, a ``timedelta`` as ISO 8601, a
+    tuple, set or generator as a list. Other values are left for ``default``.
+    """
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, (bytes, bytearray)):
+        return base64.b64encode(bytes(value)).decode()
+    if isinstance(value, datetime.timedelta):
+        return _iso_duration(value)
+    if isinstance(value, (dict, list, tuple, set, frozenset)) or inspect.isgenerator(
+        value
+    ):
+        if id(value) in seen:
+            raise ValueError("circular reference")
+        seen = seen | {id(value)}
+        if isinstance(value, dict):
+            return {_json_key(k): _json_ready(v, seen) for k, v in value.items()}
+        return [_json_ready(v, seen) for v in value]
+    return value
+
+
+def _json_key(key: Any) -> str:
+    if isinstance(key, str):
+        return key
+    if isinstance(key, enum.Enum):
+        key = key.value
+    if isinstance(key, bool) or key is None:
+        return json.dumps(key)  # true, false, null: as json writes them
+    return str(key)
+
+
 def _stdlib_dumps(value: Any) -> str:
     """JSON through :mod:`json`, for when pydantic is not installed: a dataclass as a dict,
     an enum as its value, a date or time as ISO 8601, a set as a list, any other value as
-    its ``str()``.
+    its ``str()``; a non-finite float as ``null``, any key as a string, bytes as base64, a
+    ``timedelta`` as ISO 8601, a pydantic model by its ``model_dump``. Known differences from
+    the pydantic path: an aware datetime keeps its offset as Python writes it (``+00:00``,
+    where pydantic writes ``Z``); a ``None`` key is ``"null"`` (pydantic: ``"None"``); and two
+    keys that become one string (``1`` and ``"1"``) keep only the last value, where pydantic
+    writes both (a JSON reader keeps only the last one anyway).
 
     >>> import dataclasses
     >>> @dataclasses.dataclass
@@ -255,22 +334,32 @@ def _stdlib_dumps(value: Any) -> str:
     def default(obj: Any) -> Any:
         if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
             # one level only: json recurses, so a field that cannot be copied is fine
-            return {f.name: getattr(obj, f.name) for f in dataclasses.fields(obj)}
+            return _json_ready(
+                {f.name: getattr(obj, f.name) for f in dataclasses.fields(obj)}
+            )
         if isinstance(obj, enum.Enum):
-            return obj.value
+            return _json_ready(obj.value)
+        try:  # a pydantic model, on a pydantic-core too old for the fast path
+            dump = None if isinstance(obj, type) else getattr(obj, "model_dump", None)
+            if callable(dump):
+                return _json_ready(dump(mode="json"))
+        except Exception:  # noqa: BLE001 (an object whose attributes raise, or answer anything)
+            return str(obj)
         if isinstance(obj, (datetime.date, datetime.time)):  # datetime is a date
             return obj.isoformat()
-        if isinstance(obj, (set, frozenset)):
-            return list(obj)
         return str(obj)
 
-    return json.dumps(value, ensure_ascii=False, allow_nan=False, default=default)
+    return json.dumps(
+        _json_ready(value), ensure_ascii=False, allow_nan=False, default=default
+    )
 
 
 def _mk_dumps():
+    """The pydantic encoder when ``pydantic_core`` is installed and recent enough to take
+    its options (``inf_nan_mode`` came with about 2.16, pydantic 2.6), else the stdlib one."""
     try:
-        import pydantic_core  # noqa: F401
-    except ImportError:
+        _pydantic_dumps(0)
+    except (ImportError, TypeError):
         return _stdlib_dumps
     return _pydantic_dumps
 
@@ -308,6 +397,40 @@ _NOT_IN_TOOL_NAMES = re.compile(r"[^A-Za-z0-9_.-]+")
 _MAX_TOOL_NAME = 128
 
 
+#: Latin letters with no decomposition into a base letter and an accent
+_LATIN_LETTERS = str.maketrans(
+    {
+        "ø": "o",
+        "Ø": "O",
+        "æ": "ae",
+        "Æ": "AE",
+        "œ": "oe",
+        "Œ": "OE",
+        "ß": "ss",
+        "ł": "l",
+        "Ł": "L",
+        "đ": "d",
+        "Đ": "D",
+        "ð": "d",
+        "Ð": "D",
+        "þ": "th",
+        "Þ": "Th",
+        "ı": "i",
+        "ẞ": "SS",
+        "ħ": "h",
+        "Ħ": "H",
+        "ŋ": "n",
+        "Ŋ": "N",
+        "ŧ": "t",
+        "Ŧ": "T",
+        "ə": "e",
+        "Ə": "E",
+        "ĸ": "k",
+        "ƒ": "f",
+    }
+)
+
+
 def _tool_name_part(name: str, *, max_len: int = _MAX_TOOL_NAME) -> str:
     """``name`` made fit for (part of) an MCP tool name, at most ``max_len`` characters:
     accents dropped, other characters at either end dropped, each run of them inside
@@ -318,10 +441,27 @@ def _tool_name_part(name: str, *, max_len: int = _MAX_TOOL_NAME) -> str:
     ('My_Agent_v2', 'resume_bot', 'agent')
     >>> _tool_name_part("_private_"), _tool_name_part("abcdef", max_len=3)
     ('_private_', 'abc')
+
+    A name in another script keeps what is left of it and gains a short hash of the whole:
+
+    >>> _tool_name_part("Агент v2") != _tool_name_part("Бот v2")
+    True
+
+    Latin letters without an accent to drop are spelt out, with no hash:
+
+    >>> _tool_name_part("Søren"), _tool_name_part("Ølstue bot"), _tool_name_part("Straße")
+    ('Soren', 'Olstue_bot', 'Strasse')
     """
+    original = name
+    name = name.translate(_LATIN_LETTERS)  # letters NFKD leaves whole: ø -> o, æ -> ae
     decomposed = unicodedata.normalize("NFKD", name)  # é -> e + accent, ﬁ -> fi
     name = "".join(c for c in decomposed if not unicodedata.combining(c))
     inner = _NOT_IN_TOOL_NAMES.sub("_", _NOT_IN_TOOL_NAMES.sub(" ", name).strip())
+    if any(c.isalnum() and not c.isascii() for c in name):
+        # letters of another script were dropped: two such names would meet in one tool
+        # name ("Агент" and "Бот" both "agent"), so a short hash of the name tells them apart
+        tag = hashlib.sha256(original.encode()).hexdigest()[:8]
+        inner = f"{(inner or 'agent')[: max_len - len(tag) - 1]}_{tag}"
     return inner[:max_len] or "agent"
 
 
