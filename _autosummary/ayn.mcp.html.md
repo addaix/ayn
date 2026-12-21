@@ -200,7 +200,7 @@ Convert to MCP tool format
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### ayn.mcp.controller_to_mcp_server(controller, metadata, , tools=None, resources=None, prompts=None)
+### ayn.mcp.controller_to_mcp_server(controller, metadata, `*`, tools=None, resources=None, prompts=None)
 
 Convert an agent controller to MCP server
 

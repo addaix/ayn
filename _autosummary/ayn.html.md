@@ -192,7 +192,7 @@ cache out of `~/.ayn/registry`.
 True
 ```
 
-#### search(query, , limit=20, source=None, \*\*filters)
+#### search(query, `*`, limit=20, source=None, \*\*filters)
 
 Search across all sources
 
@@ -228,7 +228,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Protocol for agent search implementations
 
-#### search(query, , limit=20, \*\*filters)
+#### search(query, `*`, limit=20, \*\*filters)
 
 Search for agents
 
@@ -264,7 +264,7 @@ Parse and search awesome lists for agents
 >>> results = searcher.search('autogen')
 ```
 
-#### search(query, , limit=20, \*\*filters)
+#### search(query, `*`, limit=20, \*\*filters)
 
 Search awesome lists
 
@@ -388,7 +388,7 @@ Search for agents in GitHub repositories
 >>> results = searcher.search('crewai agent')
 ```
 
-#### search(query, , limit=20, \*\*filters)
+#### search(query, `*`, limit=20, \*\*filters)
 
 Search GitHub for agent repos (not implemented: raises `NotImplementedError`)
 
@@ -410,7 +410,7 @@ Uses the Hugging Face MCP tool if available.
 >>> results = searcher.search('code generation')
 ```
 
-#### search(query, , limit=20, \*\*filters)
+#### search(query, `*`, limit=20, \*\*filters)
 
 Search Hugging Face for agents
 
@@ -612,7 +612,7 @@ Convert to MCP tool format
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### ayn.controller_to_mcp_server(controller, metadata, , tools=None, resources=None, prompts=None)
+### ayn.controller_to_mcp_server(controller, metadata, `*`, tools=None, resources=None, prompts=None)
 
 Convert an agent controller to MCP server
 
@@ -666,7 +666,7 @@ Search registry and create agent controller
 True
 ```
 
-### ayn.export_agent_full_stack(controller, metadata, , api_host='0.0.0.0', api_port=8000, export_fastapi=True, export_mcp=True, export_chatgpt=True, mcp_tools=None)
+### ayn.export_agent_full_stack(controller, metadata, `*`, api_host='0.0.0.0', api_port=8000, export_fastapi=True, export_mcp=True, export_chatgpt=True, mcp_tools=None)
 
 Export agent with all integrations
 

@@ -37,7 +37,7 @@ cache out of `~/.ayn/registry`.
 True
 ```
 
-#### search(query, , limit=20, source=None, \*\*filters)
+#### search(query, `*`, limit=20, source=None, \*\*filters)
 
 Search across all sources
 
@@ -73,7 +73,7 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Protocol for agent search implementations
 
-#### search(query, , limit=20, \*\*filters)
+#### search(query, `*`, limit=20, \*\*filters)
 
 Search for agents
 
@@ -99,7 +99,7 @@ Parse and search awesome lists for agents
 >>> results = searcher.search('autogen')
 ```
 
-#### search(query, , limit=20, \*\*filters)
+#### search(query, `*`, limit=20, \*\*filters)
 
 Search awesome lists
 
@@ -119,7 +119,7 @@ Search for agents in GitHub repositories
 >>> results = searcher.search('crewai agent')
 ```
 
-#### search(query, , limit=20, \*\*filters)
+#### search(query, `*`, limit=20, \*\*filters)
 
 Search GitHub for agent repos (not implemented: raises `NotImplementedError`)
 
@@ -141,7 +141,7 @@ Uses the Hugging Face MCP tool if available.
 >>> results = searcher.search('code generation')
 ```
 
-#### search(query, , limit=20, \*\*filters)
+#### search(query, `*`, limit=20, \*\*filters)
 
 Search Hugging Face for agents
 

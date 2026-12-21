@@ -122,7 +122,7 @@ connect to it. For a server a client can connect to, use [`to_fastmcp()`](#ayn.m
 * **Returns:**
   Handler function that processes JSON-RPC requests
 
-### ayn.mcp.server.controller_to_mcp_server(controller, metadata, , tools=None, resources=None, prompts=None)
+### ayn.mcp.server.controller_to_mcp_server(controller, metadata, `*`, tools=None, resources=None, prompts=None)
 
 Convert an agent controller to MCP server
 

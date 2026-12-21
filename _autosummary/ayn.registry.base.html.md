@@ -33,7 +33,7 @@ cache out of `~/.ayn/registry`.
 True
 ```
 
-#### search(query, , limit=20, source=None, \*\*filters)
+#### search(query, `*`, limit=20, source=None, \*\*filters)
 
 Search across all sources
 

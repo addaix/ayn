@@ -276,13 +276,16 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">concurrent.futures</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">contextvars</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">enum</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">unicodedata</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span>
@@ -507,6 +510,10 @@
 
 
 
+<span class="c1">#: what a tool's result reads as when it is nested too deep for JSON and for ``str()``</span>
+<span class="n">_TOO_DEEP</span> <span class="o">=</span> <span class="s2">"&lt;result nested too deep to show&gt;"</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_result_text</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A tool's result as the text an MCP client reads: a string as it is, anything else as</span>
 <span class="sd">    JSON, a value JSON has no type for as its ``str()`` (where it sits; see</span>
@@ -526,9 +533,15 @@
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">result</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">_dumps</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
-    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>  <span class="c1"># a circular container</span>
-        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">_dumps</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RecursionError</span><span class="p">):</span>  <span class="c1"># circular, or nested too deep</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">RecursionError</span><span class="p">:</span>  <span class="c1"># too deep even for repr</span>
+            <span class="k">return</span> <span class="n">_TOO_DEEP</span>
+    <span class="c1"># a value whose JSON form is a string (a path, a date, an enum, an object) is that</span>
+    <span class="c1"># string, as a tool returning it means, not a quoted JSON literal</span>
+    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'"'</span><span class="p">)</span> <span class="k">else</span> <span class="n">text</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_pydantic_dumps</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -542,10 +555,76 @@
     <span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_iso_duration</span><span class="p">(</span><span class="n">td</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">timedelta</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A ``timedelta`` as ISO 8601, as pydantic writes it (365-day years, exact</span>
+<span class="sd">    microseconds, zero parts left out).</span>
+
+<span class="sd">    &gt;&gt;&gt; _iso_duration(datetime.timedelta(days=1, seconds=3661.5)), _iso_duration(datetime.timedelta(0))</span>
+<span class="sd">    ('P1DT1H1M1.5S', 'PT0S')</span>
+<span class="sd">    &gt;&gt;&gt; _iso_duration(datetime.timedelta(days=400, hours=5)), _iso_duration(datetime.timedelta(microseconds=-1))</span>
+<span class="sd">    ('P1Y35DT5H', '-PT0.000001S')</span>
+<span class="sd">    """</span>
+    <span class="n">sign</span> <span class="o">=</span> <span class="s2">"-"</span> <span class="k">if</span> <span class="n">td</span> <span class="o">&lt;</span> <span class="n">datetime</span><span class="o">.</span><span class="n">timedelta</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="n">td</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">td</span><span class="p">)</span>
+    <span class="n">years</span><span class="p">,</span> <span class="n">days</span> <span class="o">=</span> <span class="nb">divmod</span><span class="p">(</span><span class="n">td</span><span class="o">.</span><span class="n">days</span><span class="p">,</span> <span class="mi">365</span><span class="p">)</span>
+    <span class="n">hours</span><span class="p">,</span> <span class="n">rest</span> <span class="o">=</span> <span class="nb">divmod</span><span class="p">(</span><span class="n">td</span><span class="o">.</span><span class="n">seconds</span><span class="p">,</span> <span class="mi">3600</span><span class="p">)</span>
+    <span class="n">minutes</span><span class="p">,</span> <span class="n">seconds</span> <span class="o">=</span> <span class="nb">divmod</span><span class="p">(</span><span class="n">rest</span><span class="p">,</span> <span class="mi">60</span><span class="p">)</span>
+    <span class="n">date</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">years</span><span class="si">}</span><span class="s2">Y"</span> <span class="k">if</span> <span class="n">years</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">days</span><span class="si">}</span><span class="s2">D"</span> <span class="k">if</span> <span class="n">days</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">secs</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">seconds</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">td</span><span class="o">.</span><span class="n">microseconds</span><span class="si">:</span><span class="s2">06d</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"0"</span><span class="p">)</span> <span class="k">if</span> <span class="n">td</span><span class="o">.</span><span class="n">microseconds</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="p">)</span>
+    <span class="n">time</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">hours</span><span class="si">}</span><span class="s2">H"</span> <span class="k">if</span> <span class="n">hours</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">minutes</span><span class="si">}</span><span class="s2">M"</span> <span class="k">if</span> <span class="n">minutes</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">secs</span><span class="si">}</span><span class="s2">S"</span> <span class="k">if</span> <span class="n">seconds</span> <span class="ow">or</span> <span class="n">td</span><span class="o">.</span><span class="n">microseconds</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">date</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">time</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"PT0S"</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sign</span><span class="si">}</span><span class="s2">P</span><span class="si">{</span><span class="n">date</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"T</span><span class="si">{</span><span class="n">time</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">time</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_json_ready</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">seen</span><span class="p">:</span> <span class="nb">frozenset</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">())</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""*value* with what :mod:`json` refuses made like pydantic's JSON form: a non-finite</span>
+<span class="sd">    float as ``None``, a key as a string, bytes as base64, a ``timedelta`` as ISO 8601, a</span>
+<span class="sd">    tuple, set or generator as a list. Other values are left for ``default``.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">float</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">bytes</span><span class="p">,</span> <span class="nb">bytearray</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="n">base64</span><span class="o">.</span><span class="n">b64encode</span><span class="p">(</span><span class="nb">bytes</span><span class="p">(</span><span class="n">value</span><span class="p">))</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">datetime</span><span class="o">.</span><span class="n">timedelta</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">_iso_duration</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">set</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">))</span> <span class="ow">or</span> <span class="n">inspect</span><span class="o">.</span><span class="n">isgenerator</span><span class="p">(</span>
+        <span class="n">value</span>
+    <span class="p">):</span>
+        <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"circular reference"</span><span class="p">)</span>
+        <span class="n">seen</span> <span class="o">=</span> <span class="n">seen</span> <span class="o">|</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">value</span><span class="p">)}</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">{</span><span class="n">_json_key</span><span class="p">(</span><span class="n">k</span><span class="p">):</span> <span class="n">_json_ready</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">seen</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">_json_ready</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">seen</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">value</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">value</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_json_key</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">key</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">enum</span><span class="o">.</span><span class="n">Enum</span><span class="p">):</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">value</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>  <span class="c1"># true, false, null: as json writes them</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_stdlib_dumps</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""JSON through :mod:`json`, for when pydantic is not installed: a dataclass as a dict,</span>
 <span class="sd">    an enum as its value, a date or time as ISO 8601, a set as a list, any other value as</span>
-<span class="sd">    its ``str()``.</span>
+<span class="sd">    its ``str()``; a non-finite float as ``null``, any key as a string, bytes as base64, a</span>
+<span class="sd">    ``timedelta`` as ISO 8601, a pydantic model by its ``model_dump``. Known differences from</span>
+<span class="sd">    the pydantic path: an aware datetime keeps its offset as Python writes it (``+00:00``,</span>
+<span class="sd">    where pydantic writes ``Z``); a ``None`` key is ``"null"`` (pydantic: ``"None"``); and two</span>
+<span class="sd">    keys that become one string (``1`` and ``"1"``) keep only the last value, where pydantic</span>
+<span class="sd">    writes both (a JSON reader keeps only the last one anyway).</span>
 
 <span class="sd">    &gt;&gt;&gt; import dataclasses</span>
 <span class="sd">    &gt;&gt;&gt; @dataclasses.dataclass</span>
@@ -558,22 +637,32 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">default</span><span class="p">(</span><span class="n">obj</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">is_dataclass</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
             <span class="c1"># one level only: json recurses, so a field that cannot be copied is fine</span>
-            <span class="k">return</span> <span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">fields</span><span class="p">(</span><span class="n">obj</span><span class="p">)}</span>
+            <span class="k">return</span> <span class="n">_json_ready</span><span class="p">(</span>
+                <span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">fields</span><span class="p">(</span><span class="n">obj</span><span class="p">)}</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">enum</span><span class="o">.</span><span class="n">Enum</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">obj</span><span class="o">.</span><span class="n">value</span>
+            <span class="k">return</span> <span class="n">_json_ready</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>  <span class="c1"># a pydantic model, on a pydantic-core too old for the fast path</span>
+            <span class="n">dump</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="nb">type</span><span class="p">)</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"model_dump"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">dump</span><span class="p">):</span>
+                <span class="k">return</span> <span class="n">_json_ready</span><span class="p">(</span><span class="n">dump</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"json"</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 (an object whose attributes raise, or answer anything)</span>
+            <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="p">(</span><span class="n">datetime</span><span class="o">.</span><span class="n">date</span><span class="p">,</span> <span class="n">datetime</span><span class="o">.</span><span class="n">time</span><span class="p">)):</span>  <span class="c1"># datetime is a date</span>
             <span class="k">return</span> <span class="n">obj</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="p">(</span><span class="nb">set</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">)):</span>
-            <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
         <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
 
-    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">allow_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="n">default</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+        <span class="n">_json_ready</span><span class="p">(</span><span class="n">value</span><span class="p">),</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">allow_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="n">default</span>
+    <span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_mk_dumps</span><span class="p">():</span>
+<span class="w">    </span><span class="sd">"""The pydantic encoder when ``pydantic_core`` is installed and recent enough to take</span>
+<span class="sd">    its options (``inf_nan_mode`` came with about 2.16, pydantic 2.6), else the stdlib one."""</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="kn">import</span><span class="w"> </span><span class="nn">pydantic_core</span>  <span class="c1"># noqa: F401</span>
-    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+        <span class="n">_pydantic_dumps</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ImportError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">_stdlib_dumps</span>
     <span class="k">return</span> <span class="n">_pydantic_dumps</span>
 
@@ -611,6 +700,40 @@
 <span class="n">_MAX_TOOL_NAME</span> <span class="o">=</span> <span class="mi">128</span>
 
 
+<span class="c1">#: Latin letters with no decomposition into a base letter and an accent</span>
+<span class="n">_LATIN_LETTERS</span> <span class="o">=</span> <span class="nb">str</span><span class="o">.</span><span class="n">maketrans</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"ø"</span><span class="p">:</span> <span class="s2">"o"</span><span class="p">,</span>
+        <span class="s2">"Ø"</span><span class="p">:</span> <span class="s2">"O"</span><span class="p">,</span>
+        <span class="s2">"æ"</span><span class="p">:</span> <span class="s2">"ae"</span><span class="p">,</span>
+        <span class="s2">"Æ"</span><span class="p">:</span> <span class="s2">"AE"</span><span class="p">,</span>
+        <span class="s2">"œ"</span><span class="p">:</span> <span class="s2">"oe"</span><span class="p">,</span>
+        <span class="s2">"Œ"</span><span class="p">:</span> <span class="s2">"OE"</span><span class="p">,</span>
+        <span class="s2">"ß"</span><span class="p">:</span> <span class="s2">"ss"</span><span class="p">,</span>
+        <span class="s2">"ł"</span><span class="p">:</span> <span class="s2">"l"</span><span class="p">,</span>
+        <span class="s2">"Ł"</span><span class="p">:</span> <span class="s2">"L"</span><span class="p">,</span>
+        <span class="s2">"đ"</span><span class="p">:</span> <span class="s2">"d"</span><span class="p">,</span>
+        <span class="s2">"Đ"</span><span class="p">:</span> <span class="s2">"D"</span><span class="p">,</span>
+        <span class="s2">"ð"</span><span class="p">:</span> <span class="s2">"d"</span><span class="p">,</span>
+        <span class="s2">"Ð"</span><span class="p">:</span> <span class="s2">"D"</span><span class="p">,</span>
+        <span class="s2">"þ"</span><span class="p">:</span> <span class="s2">"th"</span><span class="p">,</span>
+        <span class="s2">"Þ"</span><span class="p">:</span> <span class="s2">"Th"</span><span class="p">,</span>
+        <span class="s2">"ı"</span><span class="p">:</span> <span class="s2">"i"</span><span class="p">,</span>
+        <span class="s2">"ẞ"</span><span class="p">:</span> <span class="s2">"SS"</span><span class="p">,</span>
+        <span class="s2">"ħ"</span><span class="p">:</span> <span class="s2">"h"</span><span class="p">,</span>
+        <span class="s2">"Ħ"</span><span class="p">:</span> <span class="s2">"H"</span><span class="p">,</span>
+        <span class="s2">"ŋ"</span><span class="p">:</span> <span class="s2">"n"</span><span class="p">,</span>
+        <span class="s2">"Ŋ"</span><span class="p">:</span> <span class="s2">"N"</span><span class="p">,</span>
+        <span class="s2">"ŧ"</span><span class="p">:</span> <span class="s2">"t"</span><span class="p">,</span>
+        <span class="s2">"Ŧ"</span><span class="p">:</span> <span class="s2">"T"</span><span class="p">,</span>
+        <span class="s2">"ə"</span><span class="p">:</span> <span class="s2">"e"</span><span class="p">,</span>
+        <span class="s2">"Ə"</span><span class="p">:</span> <span class="s2">"E"</span><span class="p">,</span>
+        <span class="s2">"ĸ"</span><span class="p">:</span> <span class="s2">"k"</span><span class="p">,</span>
+        <span class="s2">"ƒ"</span><span class="p">:</span> <span class="s2">"f"</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_tool_name_part</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">max_len</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">_MAX_TOOL_NAME</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""``name`` made fit for (part of) an MCP tool name, at most ``max_len`` characters:</span>
 <span class="sd">    accents dropped, other characters at either end dropped, each run of them inside</span>
@@ -621,10 +744,27 @@
 <span class="sd">    ('My_Agent_v2', 'resume_bot', 'agent')</span>
 <span class="sd">    &gt;&gt;&gt; _tool_name_part("_private_"), _tool_name_part("abcdef", max_len=3)</span>
 <span class="sd">    ('_private_', 'abc')</span>
+
+<span class="sd">    A name in another script keeps what is left of it and gains a short hash of the whole:</span>
+
+<span class="sd">    &gt;&gt;&gt; _tool_name_part("Агент v2") != _tool_name_part("Бот v2")</span>
+<span class="sd">    True</span>
+
+<span class="sd">    Latin letters without an accent to drop are spelt out, with no hash:</span>
+
+<span class="sd">    &gt;&gt;&gt; _tool_name_part("Søren"), _tool_name_part("Ølstue bot"), _tool_name_part("Straße")</span>
+<span class="sd">    ('Soren', 'Olstue_bot', 'Strasse')</span>
 <span class="sd">    """</span>
+    <span class="n">original</span> <span class="o">=</span> <span class="n">name</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">translate</span><span class="p">(</span><span class="n">_LATIN_LETTERS</span><span class="p">)</span>  <span class="c1"># letters NFKD leaves whole: ø -&gt; o, æ -&gt; ae</span>
     <span class="n">decomposed</span> <span class="o">=</span> <span class="n">unicodedata</span><span class="o">.</span><span class="n">normalize</span><span class="p">(</span><span class="s2">"NFKD"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>  <span class="c1"># é -&gt; e + accent, ﬁ -&gt; fi</span>
     <span class="n">name</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">decomposed</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">unicodedata</span><span class="o">.</span><span class="n">combining</span><span class="p">(</span><span class="n">c</span><span class="p">))</span>
     <span class="n">inner</span> <span class="o">=</span> <span class="n">_NOT_IN_TOOL_NAMES</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"_"</span><span class="p">,</span> <span class="n">_NOT_IN_TOOL_NAMES</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">isalnum</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">c</span><span class="o">.</span><span class="n">isascii</span><span class="p">()</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">name</span><span class="p">):</span>
+        <span class="c1"># letters of another script were dropped: two such names would meet in one tool</span>
+        <span class="c1"># name ("Агент" and "Бот" both "agent"), so a short hash of the name tells them apart</span>
+        <span class="n">tag</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">original</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">8</span><span class="p">]</span>
+        <span class="n">inner</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="p">(</span><span class="n">inner</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'agent'</span><span class="p">)[:</span><span class="w"> </span><span class="n">max_len</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="n">tag</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">"</span>
     <span class="k">return</span> <span class="n">inner</span><span class="p">[:</span><span class="n">max_len</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"agent"</span>
 
 
@@ -761,7 +901,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=1d1a88ea"></script>
+</div><script src="../../../_static/documentation_options.js?v=b45afc8c"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>

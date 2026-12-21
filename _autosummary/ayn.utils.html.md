@@ -35,7 +35,7 @@ Search registry and create agent controller
 True
 ```
 
-### ayn.utils.export_agent_full_stack(controller, metadata, , api_host='0.0.0.0', api_port=8000, export_fastapi=True, export_mcp=True, export_chatgpt=True, mcp_tools=None)
+### ayn.utils.export_agent_full_stack(controller, metadata, `*`, api_host='0.0.0.0', api_port=8000, export_fastapi=True, export_mcp=True, export_chatgpt=True, mcp_tools=None)
 
 Export agent with all integrations
 

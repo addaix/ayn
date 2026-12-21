@@ -5,19 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-14 03:40 UTC** from commit <a href="https://github.com/addaix/ayn/commit/04e45944443e9cd4615ad4e1b93c3f4ce679bbdf"><code>04e4594</code></a> on branch <code>main</code>, for **ayn 0.0.6** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-21 00:13 UTC** from commit <a href="https://github.com/addaix/ayn/commit/7515b7ba6523d2a3f0ac0f81b129a15098599cfb"><code>7515b7b</code></a> on branch <code>main</code>, for **ayn 0.0.7** (from <code>pyproject.toml</code>).
 
 :::{warning}
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.6) is behind the latest release on PyPI (0.0.7): `pip install ayn` gives newer code than these docs describe.
+- The documented version (0.0.7) is behind the latest release on PyPI (0.0.8): `pip install ayn` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/ayn/commit/04e45944443e9cd4615ad4e1b93c3f4ce679bbdf"><code>04e45944443e9cd4615ad4e1b93c3f4ce679bbdf</code></a> |
+| Commit | <a href="https://github.com/addaix/ayn/commit/7515b7ba6523d2a3f0ac0f81b129a15098599cfb"><code>7515b7ba6523d2a3f0ac0f81b129a15098599cfb</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,9 +28,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>addaix/ayn</code> |
-| Run | <a href="https://github.com/addaix/ayn/actions/runs/49206745011">49206745011</a> |
+| Run | <a href="https://github.com/addaix/ayn/actions/runs/50699258166">50699258166</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>04e45944443e9cd4615ad4e1b93c3f4ce679bbdf</code> (in the history of the built commit) |
+| Event commit | <code>7515b7ba6523d2a3f0ac0f81b129a15098599cfb</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +55,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/ayn/0.0.7/">0.0.7</a>, newer than the documented version (0.0.6).
+Latest release: <a href="https://pypi.org/project/ayn/0.0.8/">0.0.8</a>, newer than the documented version (0.0.7).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/ayn && cd ayn
-git checkout 04e45944443e9cd4615ad4e1b93c3f4ce679bbdf
+git checkout 7515b7ba6523d2a3f0ac0f81b129a15098599cfb
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -2,11 +2,10 @@
 
 > Agents You Need -- Tools to search and access the AI agents you need
 
-
 ## Pages
 
-- [AYN - Agents You Need](index.html.md): &#42;&#42;The meta-framework for AI agent interoperability&#42;&#42;
-- [API reference](api.html.md): | &#96;ayn&#96;   | ayn - Agents You Need   |
+- [AYN - Agents You Need](index.html.md): The meta-framework for AI agent interoperability
+- [API reference](api.html.md): | ayn | ayn - Agents You Need |
 - [ayn](_autosummary/ayn.html.md): ayn - Agents You Need
 - [ayn.actions](_autosummary/ayn.actions.html.md): Custom actions for ChatGPT and Claude.
 - [ayn.actions.chatgpt](_autosummary/ayn.actions.chatgpt.html.md): ChatGPT custom action generation.
@@ -28,7 +27,7 @@
 - [ayn.registry.base](_autosummary/ayn.registry.base.html.md): Agent registry implementation.
 - [ayn.registry.searchers](_autosummary/ayn.registry.searchers.html.md): Agent searcher implementations.
 - [ayn.utils](_autosummary/ayn.utils.html.md): Convenience utility functions.
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-14 03:40 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-21 00:13 UTC from commit 7515b7b on branch main, for ayn 0.0...
 
 ## Optional
 
