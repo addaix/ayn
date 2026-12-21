@@ -518,7 +518,7 @@
 <span class="w">    </span><span class="sd">"""A tool's result as the text an MCP client reads: a string as it is, anything else as</span>
 <span class="sd">    JSON, a value JSON has no type for as its ``str()`` (where it sits; see</span>
 <span class="sd">    :func:`_dumps`), and the whole result's ``str()`` only when even that fails (a circular</span>
-<span class="sd">    container).</span>
+<span class="sd">    container), and :data:`_TOO_DEEP` when it is nested too deep even for ``str()``.</span>
 
 <span class="sd">    &gt;&gt;&gt; _result_text("hi"), _result_text(None), _result_text(2.5)</span>
 <span class="sd">    ('hi', 'null', '2.5')</span>
@@ -643,9 +643,11 @@
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">enum</span><span class="o">.</span><span class="n">Enum</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">_json_ready</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
         <span class="k">try</span><span class="p">:</span>  <span class="c1"># a pydantic model, on a pydantic-core too old for the fast path</span>
-            <span class="n">dump</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="nb">type</span><span class="p">)</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="s2">"model_dump"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="c1"># looked up on the class: an object that answers any attribute (a Mock) has no</span>
+            <span class="c1"># model_dump there, and is its str() as on the pydantic path</span>
+            <span class="n">dump</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="nb">type</span><span class="p">)</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">obj</span><span class="p">),</span> <span class="s2">"model_dump"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
             <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">dump</span><span class="p">):</span>
-                <span class="k">return</span> <span class="n">_json_ready</span><span class="p">(</span><span class="n">dump</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"json"</span><span class="p">))</span>
+                <span class="k">return</span> <span class="n">_json_ready</span><span class="p">(</span><span class="n">dump</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"json"</span><span class="p">))</span>
         <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 (an object whose attributes raise, or answer anything)</span>
             <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">obj</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">obj</span><span class="p">,</span> <span class="p">(</span><span class="n">datetime</span><span class="o">.</span><span class="n">date</span><span class="p">,</span> <span class="n">datetime</span><span class="o">.</span><span class="n">time</span><span class="p">)):</span>  <span class="c1"># datetime is a date</span>
@@ -721,6 +723,9 @@
         <span class="s2">"ı"</span><span class="p">:</span> <span class="s2">"i"</span><span class="p">,</span>
         <span class="s2">"ẞ"</span><span class="p">:</span> <span class="s2">"SS"</span><span class="p">,</span>
         <span class="s2">"ħ"</span><span class="p">:</span> <span class="s2">"h"</span><span class="p">,</span>
+        <span class="s2">"Ƒ"</span><span class="p">:</span> <span class="s2">"F"</span><span class="p">,</span>
+        <span class="s2">"ǝ"</span><span class="p">:</span> <span class="s2">"e"</span><span class="p">,</span>
+        <span class="s2">"Ǝ"</span><span class="p">:</span> <span class="s2">"E"</span><span class="p">,</span>
         <span class="s2">"Ħ"</span><span class="p">:</span> <span class="s2">"H"</span><span class="p">,</span>
         <span class="s2">"ŋ"</span><span class="p">:</span> <span class="s2">"n"</span><span class="p">,</span>
         <span class="s2">"Ŋ"</span><span class="p">:</span> <span class="s2">"N"</span><span class="p">,</span>
@@ -901,7 +906,7 @@
       
     </aside>
   </div>
-</div><script src="../../../_static/documentation_options.js?v=b45afc8c"></script>
+</div><script src="../../../_static/documentation_options.js?v=162d0dcb"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/scripts/furo.js?v=46bd48cc"></script>
