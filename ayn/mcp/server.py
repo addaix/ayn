@@ -342,7 +342,11 @@ def _stdlib_dumps(value: Any) -> str:
         try:  # a pydantic model, on a pydantic-core too old for the fast path
             # looked up on the class: an object that answers any attribute (a Mock) has no
             # model_dump there, and is its str() as on the pydantic path
-            dump = None if isinstance(obj, type) else getattr(type(obj), "model_dump", None)
+            dump = (
+                None
+                if isinstance(obj, type)
+                else getattr(type(obj), "model_dump", None)
+            )
             if callable(dump):
                 return _json_ready(dump(obj, mode="json"))
         except Exception:  # noqa: BLE001 (an object whose attributes raise, or answer anything)
