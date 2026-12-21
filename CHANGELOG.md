@@ -6,6 +6,10 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/);
 each section corresponds to a git version tag (which is also the release
 published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
+## [0.0.10] - 2026-12-21
+
+- Untrack the committed __pycache__ files (.gitignore already ignores them) ([#19](https://github.com/addaix/ayn/pull/19))
+
 ## [0.0.9] - 2026-12-21
 
 - MCP encoding nits: more Latin letters, a stricter depth test, a Mock-like object as its str() ([#16](https://github.com/addaix/ayn/pull/16))
