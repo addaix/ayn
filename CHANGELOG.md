@@ -6,6 +6,12 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/);
 each section corresponds to a git version tag (which is also the release
 published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
+## [0.0.8] - 2026-12-21
+
+### Fixed
+
+- fix(mcp): result encoding edge cases left by the review of [#12](https://github.com/addaix/ayn/issues/12) ([#14](https://github.com/addaix/ayn/pull/14))
+
 ## [0.0.7] - 2026-12-14
 
 ### Fixed
