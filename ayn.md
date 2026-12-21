@@ -1,4 +1,4 @@
-> built 2026-12-21 20:00 UTC from d8a3506 (main) · ayn 0.0.8. Details: build_info.json
+> built 2026-12-21 20:03 UTC from 8bc734e (main) · ayn 0.0.9. Details: build_info.json
 
 # index.html.md
 
@@ -2672,18 +2672,16 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-21 20:00 UTC** from commit d8a3506 on branch main, for **ayn 0.0.8** (from pyproject.toml).
+This documentation was built on **2026-12-21 20:03 UTC** from commit 8bc734e on branch main, for **ayn 0.0.9** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.8) is behind the latest release on PyPI (0.0.9): `pip install ayn` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | d8a3506354fcd94a5f7ed43677e52f030518396d |
+| Commit              | 8bc734e5b855a6a560d5148aa7661b25dc3d4bf0 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2694,9 +2692,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/ayn                                                                    |
-| Run          | 50886299951                                                                   |
+| Run          | 50886801465                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | d8a3506354fcd94a5f7ed43677e52f030518396d (in the history of the built commit) |
+| Event commit | 8bc734e5b855a6a560d5148aa7661b25dc3d4bf0 (in the history of the built commit) |
 
 ## Tools
 
@@ -2721,13 +2719,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.9, newer than the documented version (0.0.8).
+Latest release: 0.0.9, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/ayn && cd ayn
-git checkout d8a3506354fcd94a5f7ed43677e52f030518396d
+git checkout 8bc734e5b855a6a560d5148aa7661b25dc3d4bf0
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

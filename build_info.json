@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-21T20:00:28Z",
+  "built_at": "2026-12-21T20:03:11Z",
   "package": {
     "name": "ayn",
-    "version": "0.0.8",
+    "version": "0.0.9",
     "display_name": "ayn",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "d8a3506354fcd94a5f7ed43677e52f030518396d",
-    "short_commit": "d8a3506",
+    "commit": "8bc734e5b855a6a560d5148aa7661b25dc3d4bf0",
+    "short_commit": "8bc734e",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/ayn",
-    "commit_url": "https://github.com/addaix/ayn/commit/d8a3506354fcd94a5f7ed43677e52f030518396d",
+    "commit_url": "https://github.com/addaix/ayn/commit/8bc734e5b855a6a560d5148aa7661b25dc3d4bf0",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/ayn",
-    "sha": "d8a3506354fcd94a5f7ed43677e52f030518396d",
+    "sha": "8bc734e5b855a6a560d5148aa7661b25dc3d4bf0",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50886299951",
-    "run_url": "https://github.com/addaix/ayn/actions/runs/50886299951",
+    "run_id": "50886801465",
+    "run_url": "https://github.com/addaix/ayn/actions/runs/50886801465",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -61,15 +61,13 @@
   "pypi": {
     "checked": true,
     "latest": "0.0.9",
-    "relation": "behind",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/ayn && cd ayn\ngit checkout d8a3506354fcd94a5f7ed43677e52f030518396d\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/ayn && cd ayn\ngit checkout 8bc734e5b855a6a560d5148aa7661b25dc3d4bf0\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.8) is behind the latest release on PyPI (0.0.9): `pip install ayn` gives newer code than these docs describe."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }
