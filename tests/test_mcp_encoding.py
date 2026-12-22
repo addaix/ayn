@@ -106,6 +106,38 @@ def test_a_mock_like_object_is_its_str_on_both_paths():
     assert json.loads(srv._pydantic_dumps({"x": m})) == {"x": str(m)}
 
 
+def test_a_proxy_to_a_model_is_written_as_the_model_on_both_paths():
+    import weakref
+
+    pydantic = pytest.importorskip("pydantic")
+
+    class M(pydantic.BaseModel):
+        a: int
+
+    model = M(a=1)
+    value = {"x": weakref.proxy(model)}
+    assert json.loads(srv._stdlib_dumps(value)) == {"x": {"a": 1}}
+    assert json.loads(srv._pydantic_dumps(value)) == {"x": {"a": 1}}
+
+
+def test_another_class_with_a_model_dump_is_its_str_on_both_paths():
+    class Duck:
+        def model_dump(self, mode=None):
+            return {"never": "written"}
+
+        def __str__(self):
+            return "duck"
+
+    class AnswersAnything(Duck):
+        def __getattr__(self, name):
+            return Duck()
+
+    value = {"x": Duck(), "y": AnswersAnything()}
+    assert json.loads(srv._stdlib_dumps(value)) == {"x": "duck", "y": "duck"}
+    pytest.importorskip("pydantic_core")
+    assert json.loads(srv._pydantic_dumps({"x": Duck()})) == {"x": "duck"}
+
+
 def test_a_root_model_is_its_root_on_both_paths():
     pydantic = pytest.importorskip("pydantic")
     value = {"xs": pydantic.RootModel[list[int]]([1, 2]), "n": pydantic.RootModel[int](3)}
