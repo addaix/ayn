@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-21 20:03 UTC** from commit 8bc734e on branch main, for **ayn 0.0.9** (from pyproject.toml).
+This documentation was built on **2026-12-22 02:43 UTC** from commit 727c384 on branch main, for **ayn 0.0.10** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8bc734e5b855a6a560d5148aa7661b25dc3d4bf0 |
+| Commit              | 727c384e8578f78dd7fa7615bb0cebac361d584d |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/ayn                                                                    |
-| Run          | 50886801465                                                                   |
+| Run          | 50956202960                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 8bc734e5b855a6a560d5148aa7661b25dc3d4bf0 (in the history of the built commit) |
+| Event commit | 727c384e8578f78dd7fa7615bb0cebac361d584d (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +47,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.9, the same as the documented version.
+Latest release: 0.0.10, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/ayn && cd ayn
-git checkout 8bc734e5b855a6a560d5148aa7661b25dc3d4bf0
+git checkout 727c384e8578f78dd7fa7615bb0cebac361d584d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
