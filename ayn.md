@@ -1,4 +1,4 @@
-> built 2026-12-22 02:43 UTC from 727c384 (main) · ayn 0.0.10. Details: build_info.json
+> built 2026-12-22 14:37 UTC from 5471d90 (main) · ayn 0.0.11. Details: build_info.json
 
 # index.html.md
 
@@ -2672,7 +2672,7 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-22 02:43 UTC** from commit 727c384 on branch main, for **ayn 0.0.10** (from pyproject.toml).
+This documentation was built on **2026-12-22 14:37 UTC** from commit 5471d90 on branch main, for **ayn 0.0.11** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2681,7 +2681,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 727c384e8578f78dd7fa7615bb0cebac361d584d |
+| Commit              | 5471d9080229bef09eeaf118f163c80d44796eed |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2692,9 +2692,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/ayn                                                                    |
-| Run          | 50956202960                                                                   |
+| Run          | 51083979425                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 727c384e8578f78dd7fa7615bb0cebac361d584d (in the history of the built commit) |
+| Event commit | 5471d9080229bef09eeaf118f163c80d44796eed (in the history of the built commit) |
 
 ## Tools
 
@@ -2719,13 +2719,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.10, the same as the documented version.
+Latest release: 0.0.11, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/ayn && cd ayn
-git checkout 727c384e8578f78dd7fa7615bb0cebac361d584d
+git checkout 5471d9080229bef09eeaf118f163c80d44796eed
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
