@@ -6,6 +6,10 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/);
 each section corresponds to a git version tag (which is also the release
 published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
+## [0.0.12] - 2026-12-22
+
+- A pydantic value is written by its own serializer on both encoding paths ([#21](https://github.com/addaix/ayn/issues/21)) ([#22](https://github.com/addaix/ayn/pull/22))
+
 ## [0.0.11] - 2026-12-22
 
 - The stdlib encoder calls model_dump on pydantic models only ([#20](https://github.com/addaix/ayn/pull/20))
