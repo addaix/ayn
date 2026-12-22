@@ -317,7 +317,7 @@ def _stdlib_dumps(value: Any) -> str:
     """JSON through :mod:`json`, for when pydantic is not installed: a dataclass as a dict,
     an enum as its value, a date or time as ISO 8601, a set as a list, any other value as
     its ``str()``; a non-finite float as ``null``, any key as a string, bytes as base64, a
-    ``timedelta`` as ISO 8601, a pydantic model by its ``model_dump``. Known differences from
+    ``timedelta`` as ISO 8601, a pydantic model or dataclass by its own serializer. Known differences from
     the pydantic path: an aware datetime keeps its offset as Python writes it (``+00:00``,
     where pydantic writes ``Z``); a ``None`` key is ``"null"`` (pydantic: ``"None"``); and two
     keys that become one string (``1`` and ``"1"``) keep only the last value, where pydantic
@@ -332,23 +332,31 @@ def _stdlib_dumps(value: Any) -> str:
     """
 
     def default(obj: Any) -> Any:
-        if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
-            # one level only: json recurses, so a field that cannot be copied is fine
-            return _json_ready(
-                {f.name: getattr(obj, f.name) for f in dataclasses.fields(obj)}
-            )
         if isinstance(obj, enum.Enum):
             return _json_ready(obj.value)
+        by_pydantic = False
         try:  # a pydantic model, on a pydantic-core too old for the fast path
             # known by its serializer, as pydantic knows it (through a weakref.proxy too):
             # another class's model_dump, or an object that answers any attribute (a Mock),
             # is its str() as on the pydantic path
             serializer = getattr(obj, "__pydantic_serializer__", None)
             maker = type(serializer).__module__.partition(".")[0]
-            if maker in ("pydantic", "pydantic_core") and not isinstance(obj, type):
-                return _json_ready(obj.model_dump(mode="json"))
+            by_pydantic = maker in ("pydantic", "pydantic_core")
+            if by_pydantic and not isinstance(obj, type):
+                # by that serializer, not by model_dump, which a class may override (and a
+                # pydantic dataclass lacks)
+                return _json_ready(
+                    serializer.to_python(obj, mode="json", by_alias=True, fallback=str)
+                )
         except Exception:  # noqa: BLE001 (an object whose attributes raise, or answer anything)
-            return str(obj)
+            if by_pydantic:
+                return str(obj)
+        # after pydantic, whose dataclasses are dataclasses too: a field may be excluded
+        if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+            # one level only: json recurses, so a field that cannot be copied is fine
+            return _json_ready(
+                {f.name: getattr(obj, f.name) for f in dataclasses.fields(obj)}
+            )
         if isinstance(obj, (datetime.date, datetime.time)):  # datetime is a date
             return obj.isoformat()
         return str(obj)

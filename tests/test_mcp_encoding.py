@@ -120,6 +120,89 @@ def test_a_proxy_to_a_model_is_written_as_the_model_on_both_paths():
     assert json.loads(srv._pydantic_dumps(value)) == {"x": {"a": 1}}
 
 
+def _models():
+    """name -> (value, its JSON): what the class says of itself must not matter."""
+    import weakref
+
+    pydantic = pytest.importorskip("pydantic")
+    from pydantic.dataclasses import dataclass
+
+    @dataclass
+    class D:
+        a: int
+
+    @dataclass
+    class Fields:
+        a: int = pydantic.Field(1, serialization_alias="z")
+        b: str = pydantic.Field("hidden", exclude=True)
+        c: int = 2
+
+        @pydantic.field_serializer("c")
+        def _c(self, c):
+            return f"<{c}>"
+
+    class Raises(pydantic.BaseModel):
+        a: int
+
+        def model_dump(self, **kwargs):
+            raise RuntimeError("no")
+
+    class Overrides(Raises):
+        def model_dump(self, **kwargs):
+            return {"other": 1}
+
+    class Holds(pydantic.BaseModel):
+        x: object
+        model_config = {"arbitrary_types_allowed": True}
+
+    class Plain:
+        def __str__(self):
+            return "plain"
+
+    class Aliased(pydantic.BaseModel):
+        a: int = pydantic.Field(1, serialization_alias="z")
+
+    d, overrides = D(1), Overrides(a=1)
+    alive.extend([d, overrides])
+    return {
+        "a proxy to a pydantic dataclass": (weakref.proxy(d), {"a": 1}),
+        "model_dump raises": (Raises(a=1), {"a": 1}),
+        "model_dump overridden": (overrides, {"a": 1}),
+        "a proxy to a model with model_dump overridden": (
+            weakref.proxy(overrides),
+            {"a": 1},
+        ),
+        "a field JSON has no type for": (Holds(x=Plain()), {"x": "plain"}),
+        "an alias": (Aliased(), {"z": 1}),
+        "a pydantic dataclass with an excluded field": (
+            Fields(),
+            {"z": 1, "c": "<2>"},
+        ),
+    }
+
+
+alive = []  # what the proxies above point to
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "a proxy to a pydantic dataclass",
+        "model_dump raises",
+        "model_dump overridden",
+        "a proxy to a model with model_dump overridden",
+        "a field JSON has no type for",
+        "an alias",
+        "a pydantic dataclass with an excluded field",
+    ],
+)
+def test_a_pydantic_value_is_written_by_its_serializer_on_both_paths(name):
+    value, expected = _models()[name]
+    assert json.loads(srv._stdlib_dumps({"x": value})) == {"x": expected}
+    if srv._dumps is srv._pydantic_dumps:  # recent enough
+        assert json.loads(srv._pydantic_dumps({"x": value})) == {"x": expected}
+
+
 def test_another_class_with_a_model_dump_is_its_str_on_both_paths():
     class Duck:
         def model_dump(self, mode=None):
@@ -257,3 +340,18 @@ def test_an_async_handler_runs_on_the_loop_thread():
 
     asyncio.run(go())
     assert seen["thread"] == seen["loop"]
+
+
+def test_a_dataclass_whose_unknown_attributes_raise_is_still_a_dict():
+    import dataclasses
+
+    @dataclasses.dataclass
+    class D:
+        data: dict
+
+        def __getattr__(self, name):
+            return self.__dict__["data"][name]  # a KeyError, not an AttributeError
+
+    assert json.loads(srv._stdlib_dumps(D({"k": 1}))) == {"data": {"k": 1}}
+    if srv._dumps is srv._pydantic_dumps:  # recent enough
+        assert json.loads(srv._pydantic_dumps(D({"k": 1}))) == {"data": {"k": 1}}
