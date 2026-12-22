@@ -131,6 +131,16 @@ def _models():
     class D:
         a: int
 
+    @dataclass
+    class Fields:
+        a: int = pydantic.Field(1, serialization_alias="z")
+        b: str = pydantic.Field("hidden", exclude=True)
+        c: int = 2
+
+        @pydantic.field_serializer("c")
+        def _c(self, c):
+            return f"<{c}>"
+
     class Raises(pydantic.BaseModel):
         a: int
 
@@ -164,6 +174,10 @@ def _models():
         ),
         "a field JSON has no type for": (Holds(x=Plain()), {"x": "plain"}),
         "an alias": (Aliased(), {"z": 1}),
+        "a pydantic dataclass with an excluded field": (
+            Fields(),
+            {"z": 1, "c": "<2>"},
+        ),
     }
 
 
@@ -179,6 +193,7 @@ alive = []  # what the proxies above point to
         "a proxy to a model with model_dump overridden",
         "a field JSON has no type for",
         "an alias",
+        "a pydantic dataclass with an excluded field",
     ],
 )
 def test_a_pydantic_value_is_written_by_its_serializer_on_both_paths(name):

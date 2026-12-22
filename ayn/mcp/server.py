@@ -332,11 +332,6 @@ def _stdlib_dumps(value: Any) -> str:
     """
 
     def default(obj: Any) -> Any:
-        if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
-            # one level only: json recurses, so a field that cannot be copied is fine
-            return _json_ready(
-                {f.name: getattr(obj, f.name) for f in dataclasses.fields(obj)}
-            )
         if isinstance(obj, enum.Enum):
             return _json_ready(obj.value)
         try:  # a pydantic model, on a pydantic-core too old for the fast path
@@ -353,6 +348,12 @@ def _stdlib_dumps(value: Any) -> str:
                 )
         except Exception:  # noqa: BLE001 (an object whose attributes raise, or answer anything)
             return str(obj)
+        # after pydantic, whose dataclasses are dataclasses too: a field may be excluded
+        if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+            # one level only: json recurses, so a field that cannot be copied is fine
+            return _json_ready(
+                {f.name: getattr(obj, f.name) for f in dataclasses.fields(obj)}
+            )
         if isinstance(obj, (datetime.date, datetime.time)):  # datetime is a date
             return obj.isoformat()
         return str(obj)
