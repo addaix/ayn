@@ -120,6 +120,74 @@ def test_a_proxy_to_a_model_is_written_as_the_model_on_both_paths():
     assert json.loads(srv._pydantic_dumps(value)) == {"x": {"a": 1}}
 
 
+def _models():
+    """name -> (value, its JSON): what the class says of itself must not matter."""
+    import weakref
+
+    pydantic = pytest.importorskip("pydantic")
+    from pydantic.dataclasses import dataclass
+
+    @dataclass
+    class D:
+        a: int
+
+    class Raises(pydantic.BaseModel):
+        a: int
+
+        def model_dump(self, **kwargs):
+            raise RuntimeError("no")
+
+    class Overrides(Raises):
+        def model_dump(self, **kwargs):
+            return {"other": 1}
+
+    class Holds(pydantic.BaseModel):
+        x: object
+        model_config = {"arbitrary_types_allowed": True}
+
+    class Plain:
+        def __str__(self):
+            return "plain"
+
+    class Aliased(pydantic.BaseModel):
+        a: int = pydantic.Field(1, serialization_alias="z")
+
+    d, overrides = D(1), Overrides(a=1)
+    alive.extend([d, overrides])
+    return {
+        "a proxy to a pydantic dataclass": (weakref.proxy(d), {"a": 1}),
+        "model_dump raises": (Raises(a=1), {"a": 1}),
+        "model_dump overridden": (overrides, {"a": 1}),
+        "a proxy to a model with model_dump overridden": (
+            weakref.proxy(overrides),
+            {"a": 1},
+        ),
+        "a field JSON has no type for": (Holds(x=Plain()), {"x": "plain"}),
+        "an alias": (Aliased(), {"z": 1}),
+    }
+
+
+alive = []  # what the proxies above point to
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "a proxy to a pydantic dataclass",
+        "model_dump raises",
+        "model_dump overridden",
+        "a proxy to a model with model_dump overridden",
+        "a field JSON has no type for",
+        "an alias",
+    ],
+)
+def test_a_pydantic_value_is_written_by_its_serializer_on_both_paths(name):
+    value, expected = _models()[name]
+    assert json.loads(srv._stdlib_dumps({"x": value})) == {"x": expected}
+    if srv._dumps is srv._pydantic_dumps:  # recent enough
+        assert json.loads(srv._pydantic_dumps({"x": value})) == {"x": expected}
+
+
 def test_another_class_with_a_model_dump_is_its_str_on_both_paths():
     class Duck:
         def model_dump(self, mode=None):
