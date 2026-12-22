@@ -334,20 +334,23 @@ def _stdlib_dumps(value: Any) -> str:
     def default(obj: Any) -> Any:
         if isinstance(obj, enum.Enum):
             return _json_ready(obj.value)
+        by_pydantic = False
         try:  # a pydantic model, on a pydantic-core too old for the fast path
             # known by its serializer, as pydantic knows it (through a weakref.proxy too):
             # another class's model_dump, or an object that answers any attribute (a Mock),
             # is its str() as on the pydantic path
             serializer = getattr(obj, "__pydantic_serializer__", None)
             maker = type(serializer).__module__.partition(".")[0]
-            if maker in ("pydantic", "pydantic_core") and not isinstance(obj, type):
+            by_pydantic = maker in ("pydantic", "pydantic_core")
+            if by_pydantic and not isinstance(obj, type):
                 # by that serializer, not by model_dump, which a class may override (and a
                 # pydantic dataclass lacks)
                 return _json_ready(
                     serializer.to_python(obj, mode="json", by_alias=True, fallback=str)
                 )
         except Exception:  # noqa: BLE001 (an object whose attributes raise, or answer anything)
-            return str(obj)
+            if by_pydantic:
+                return str(obj)
         # after pydantic, whose dataclasses are dataclasses too: a field may be excluded
         if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
             # one level only: json recurses, so a field that cannot be copied is fine

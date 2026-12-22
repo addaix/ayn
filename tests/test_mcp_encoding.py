@@ -340,3 +340,18 @@ def test_an_async_handler_runs_on_the_loop_thread():
 
     asyncio.run(go())
     assert seen["thread"] == seen["loop"]
+
+
+def test_a_dataclass_whose_unknown_attributes_raise_is_still_a_dict():
+    import dataclasses
+
+    @dataclasses.dataclass
+    class D:
+        data: dict
+
+        def __getattr__(self, name):
+            return self.__dict__["data"][name]  # a KeyError, not an AttributeError
+
+    assert json.loads(srv._stdlib_dumps(D({"k": 1}))) == {"data": {"k": 1}}
+    if srv._dumps is srv._pydantic_dumps:  # recent enough
+        assert json.loads(srv._pydantic_dumps(D({"k": 1}))) == {"data": {"k": 1}}
