@@ -6,6 +6,10 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/);
 each section corresponds to a git version tag (which is also the release
 published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
+## [0.0.11] - 2026-12-22
+
+- The stdlib encoder calls model_dump on pydantic models only ([#20](https://github.com/addaix/ayn/pull/20))
+
 ## [0.0.10] - 2026-12-21
 
 - Untrack the committed __pycache__ files (.gitignore already ignores them) ([#19](https://github.com/addaix/ayn/pull/19))
