@@ -1,6 +1,9 @@
-"""FastAPI export functionality."""
+"""FastAPI export functionality.
 
-from __future__ import annotations
+No ``from __future__ import annotations`` here: FastAPI reads the endpoints' annotations,
+and as strings it could not find ``InvokeRequest``, which is local to the function that
+builds the app (pydantic is an optional dependency).
+"""
 
 import json
 from typing import Any, Optional
