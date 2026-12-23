@@ -6,6 +6,10 @@ The format is inspired by [Keep a Changelog](https://keepachangelog.com/);
 each section corresponds to a git version tag (which is also the release
 published to PyPI). Entries are commit subjects and PR titles, verbatim.
 
+## [0.0.13] - 2026-12-23
+
+- The exported FastAPI app accepts JSON bodies ([#23](https://github.com/addaix/ayn/pull/23))
+
 ## [0.0.12] - 2026-12-22
 
 - A pydantic value is written by its own serializer on both encoding paths ([#21](https://github.com/addaix/ayn/issues/21)) ([#22](https://github.com/addaix/ayn/pull/22))
