@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T14:37:12Z",
+  "built_at": "2026-12-23T17:31:56Z",
   "package": {
     "name": "ayn",
-    "version": "0.0.11",
+    "version": "0.0.12",
     "display_name": "ayn",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "5471d9080229bef09eeaf118f163c80d44796eed",
-    "short_commit": "5471d90",
+    "commit": "f7882bc1a9d14e352ead95a6cb5b27af44f9056b",
+    "short_commit": "f7882bc",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/ayn",
-    "commit_url": "https://github.com/addaix/ayn/commit/5471d9080229bef09eeaf118f163c80d44796eed",
+    "commit_url": "https://github.com/addaix/ayn/commit/f7882bc1a9d14e352ead95a6cb5b27af44f9056b",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/ayn",
-    "sha": "5471d9080229bef09eeaf118f163c80d44796eed",
+    "sha": "f7882bc1a9d14e352ead95a6cb5b27af44f9056b",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51083979425",
-    "run_url": "https://github.com/addaix/ayn/actions/runs/51083979425",
+    "run_id": "51394393143",
+    "run_url": "https://github.com/addaix/ayn/actions/runs/51394393143",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.26",
+    "epythet": "0.2.32",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.11",
+    "latest": "0.0.12",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/ayn && cd ayn\ngit checkout 5471d9080229bef09eeaf118f163c80d44796eed\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/ayn && cd ayn\ngit checkout f7882bc1a9d14e352ead95a6cb5b27af44f9056b\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

@@ -1,4 +1,4 @@
-> built 2026-12-22 14:37 UTC from 5471d90 (main) · ayn 0.0.11. Details: build_info.json
+> built 2026-12-23 17:31 UTC from f7882bc (main) · ayn 0.0.12. Details: build_info.json
 
 # index.html.md
 
@@ -62,11 +62,11 @@ pip install ayn[all]
 
 ## 📚 Documentation
 
-- **[Getting Started](docs/GETTING_STARTED.md)** - Quick introduction and setup
-- **[README](docs/README.md)** - Complete documentation
-- **[API Reference](docs/API_REFERENCE.md)** - Detailed API documentation
-- **[Quick Reference](docs/AYN_QUICK_REFERENCE.md)** - Common patterns and snippets
-- **[Implementation Roadmap](docs/AYN_IMPLEMENTATION_ROADMAP.md)** - Future development plans
+- **[Getting Started]()** - Quick introduction and setup
+- **[README]()** - Complete documentation
+- **[API Reference]()** - Detailed API documentation
+- **[Quick Reference]()** - Common patterns and snippets
+- **[Implementation Roadmap]()** - Future development plans
 
 ## 🏗️ Architecture
 
@@ -97,12 +97,12 @@ pip install ayn[all]
 
 ## 🎓 Examples
 
-See the [examples/](examples/) directory for complete working examples:
+See the [examples/]() directory for complete working examples:
 
-- **[basic_usage.py](examples/basic_usage.py)** - Basic registry and controller usage
-- **[fastapi_deployment.py](examples/fastapi_deployment.py)** - Deploy as HTTP API
-- **[mcp_integration.py](examples/mcp_integration.py)** - MCP protocol integration
-- **[tutorial.py](examples/tutorial.py)** - Comprehensive tutorial
+- **[basic_usage.py]()** - Basic registry and controller usage
+- **[fastapi_deployment.py]()** - Deploy as HTTP API
+- **[mcp_integration.py]()** - MCP protocol integration
+- **[tutorial.py]()** - Comprehensive tutorial
 
 ## 🗺️ Roadmap
 
@@ -135,7 +135,7 @@ See the [examples/](examples/) directory for complete working examples:
 - ⬜ AutoGen integration
 - ⬜ SmolAgents integration
 
-See [AYN_IMPLEMENTATION_ROADMAP.md](docs/AYN_IMPLEMENTATION_ROADMAP.md) for detailed plans.
+See [AYN_IMPLEMENTATION_ROADMAP.md]() for detailed plans.
 
 ## 🤝 Contributing
 
@@ -149,7 +149,7 @@ Contributions welcome! Key areas:
 
 ## 📄 License
 
-MIT License - see [LICENSE](LICENSE) file
+MIT License - see [LICENSE]() file
 
 ## 🙏 Acknowledgments
 
@@ -1735,6 +1735,10 @@ Export agent as LangServe compatible service
 
 FastAPI export functionality.
 
+No `from __future__ import annotations` here: FastAPI reads the endpoints’ annotations,
+and as strings it could not find `InvokeRequest`, which is local to the function that
+builds the app (pydantic is an optional dependency).
+
 ### Functions
 
 | [`export_as_fastapi`](_autosummary/ayn.export.fastapi_export.html.md#ayn.export.fastapi_export.export_as_fastapi)(controller[, metadata, ...])   | Export agent controller as FastAPI service   |
@@ -2672,7 +2676,7 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-22 14:37 UTC** from commit 5471d90 on branch main, for **ayn 0.0.11** (from pyproject.toml).
+This documentation was built on **2026-12-23 17:31 UTC** from commit f7882bc on branch main, for **ayn 0.0.12** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2681,7 +2685,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5471d9080229bef09eeaf118f163c80d44796eed |
+| Commit              | f7882bc1a9d14e352ead95a6cb5b27af44f9056b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2692,15 +2696,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/ayn                                                                    |
-| Run          | 51083979425                                                                   |
+| Run          | 51394393143                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 5471d9080229bef09eeaf118f163c80d44796eed (in the history of the built commit) |
+| Event commit | f7882bc1a9d14e352ead95a6cb5b27af44f9056b (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -2719,14 +2723,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.11, the same as the documented version.
+Latest release: 0.0.12, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/ayn && cd ayn
-git checkout 5471d9080229bef09eeaf118f163c80d44796eed
-pip install "epythet==0.2.26"
+git checkout f7882bc1a9d14e352ead95a6cb5b27af44f9056b
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

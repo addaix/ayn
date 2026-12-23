@@ -58,11 +58,11 @@ pip install ayn[all]
 
 ## 📚 Documentation
 
-- **[Getting Started](docs/GETTING_STARTED.md)** - Quick introduction and setup
-- **[README](docs/README.md)** - Complete documentation
-- **[API Reference](docs/API_REFERENCE.md)** - Detailed API documentation
-- **[Quick Reference](docs/AYN_QUICK_REFERENCE.md)** - Common patterns and snippets
-- **[Implementation Roadmap](docs/AYN_IMPLEMENTATION_ROADMAP.md)** - Future development plans
+- **[Getting Started]()** - Quick introduction and setup
+- **[README]()** - Complete documentation
+- **[API Reference]()** - Detailed API documentation
+- **[Quick Reference]()** - Common patterns and snippets
+- **[Implementation Roadmap]()** - Future development plans
 
 ## 🏗️ Architecture
 
@@ -93,12 +93,12 @@ pip install ayn[all]
 
 ## 🎓 Examples
 
-See the [examples/](examples/) directory for complete working examples:
+See the [examples/]() directory for complete working examples:
 
-- **[basic_usage.py](examples/basic_usage.py)** - Basic registry and controller usage
-- **[fastapi_deployment.py](examples/fastapi_deployment.py)** - Deploy as HTTP API
-- **[mcp_integration.py](examples/mcp_integration.py)** - MCP protocol integration
-- **[tutorial.py](examples/tutorial.py)** - Comprehensive tutorial
+- **[basic_usage.py]()** - Basic registry and controller usage
+- **[fastapi_deployment.py]()** - Deploy as HTTP API
+- **[mcp_integration.py]()** - MCP protocol integration
+- **[tutorial.py]()** - Comprehensive tutorial
 
 ## 🗺️ Roadmap
 
@@ -131,7 +131,7 @@ See the [examples/](examples/) directory for complete working examples:
 - ⬜ AutoGen integration
 - ⬜ SmolAgents integration
 
-See [AYN_IMPLEMENTATION_ROADMAP.md](docs/AYN_IMPLEMENTATION_ROADMAP.md) for detailed plans.
+See [AYN_IMPLEMENTATION_ROADMAP.md]() for detailed plans.
 
 ## 🤝 Contributing
 
@@ -145,7 +145,7 @@ Contributions welcome! Key areas:
 
 ## 📄 License
 
-MIT License - see [LICENSE](LICENSE) file
+MIT License - see [LICENSE]() file
 
 ## 🙏 Acknowledgments
 

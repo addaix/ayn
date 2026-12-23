@@ -282,6 +282,9 @@
           <section id="module-ayn.export.fastapi_export">
 <span id="ayn-export-fastapi-export"></span><h1>ayn.export.fastapi_export<a class="headerlink" href="#module-ayn.export.fastapi_export" title="Link to this heading">¶</a></h1>
 <p>FastAPI export functionality.</p>
+<p>No <code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">__future__</span> <span class="pre">import</span> <span class="pre">annotations</span></code> here: FastAPI reads the endpoints’ annotations,
+and as strings it could not find <code class="docutils literal notranslate"><span class="pre">InvokeRequest</span></code>, which is local to the function that
+builds the app (pydantic is an optional dependency).</p>
 <p class="rubric">Functions</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -380,7 +383,7 @@
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=e2f847f2"></script>
+</div><script src="../_static/documentation_options.js?v=c249dd19"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

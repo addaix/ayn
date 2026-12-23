@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-22 14:37 UTC** from commit 5471d90 on branch main, for **ayn 0.0.11** (from pyproject.toml).
+This documentation was built on **2026-12-23 17:31 UTC** from commit f7882bc on branch main, for **ayn 0.0.12** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5471d9080229bef09eeaf118f163c80d44796eed |
+| Commit              | f7882bc1a9d14e352ead95a6cb5b27af44f9056b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,15 +20,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/ayn                                                                    |
-| Run          | 51083979425                                                                   |
+| Run          | 51394393143                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 5471d9080229bef09eeaf118f163c80d44796eed (in the history of the built commit) |
+| Event commit | f7882bc1a9d14e352ead95a6cb5b27af44f9056b (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -47,14 +47,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.11, the same as the documented version.
+Latest release: 0.0.12, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/ayn && cd ayn
-git checkout 5471d9080229bef09eeaf118f163c80d44796eed
-pip install "epythet==0.2.26"
+git checkout f7882bc1a9d14e352ead95a6cb5b27af44f9056b
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
