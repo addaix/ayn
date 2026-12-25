@@ -50,7 +50,7 @@ fastapi = [
     "pydantic>=2.0.0",
 ]
 langserve = [
-    "langserve>=0.0.30",
+    "langserve[server]>=0.0.30",
     "fastapi>=0.104.0",
 ]
 mcp = [
@@ -134,8 +134,8 @@ doctest_optionflags = [
 project_name = ""
 
 [tool.wads.ci.install]
-# the MCP and FastAPI tests need these; without the extras they are skipped in CI
-extras = "mcp,fastapi"
+# the MCP, FastAPI and LangServe tests need these; without the extras they are skipped in CI
+extras = "mcp,fastapi,langserve"
 
 [tool.wads.ci.commands]
 pre_test = []
