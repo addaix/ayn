@@ -27,7 +27,7 @@
 - [ayn.registry.base](_autosummary/ayn.registry.base.html.md): Agent registry implementation.
 - [ayn.registry.searchers](_autosummary/ayn.registry.searchers.html.md): Agent searcher implementations.
 - [ayn.utils](_autosummary/ayn.utils.html.md): Convenience utility functions.
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-25 20:08 UTC from commit d7ad143 on branch main, for ayn 0.0...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-25 20:27 UTC from commit fbe8c4e on branch main, for ayn 0.0...
 
 ## Optional
 

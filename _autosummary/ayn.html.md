@@ -736,7 +736,7 @@ Export agent as LangServe compatible service
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 * **Returns:**
-  LangServe app
+  A FastAPI app with LangServe’s routes (invoke, batch, stream…) under `/agent`
 
 ### Example
 

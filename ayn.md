@@ -1,4 +1,4 @@
-> built 2026-12-25 20:08 UTC from d7ad143 (main) · ayn 0.0.13. Details: build_info.json
+> built 2026-12-25 20:27 UTC from fbe8c4e (main) · ayn 0.0.14. Details: build_info.json
 
 # index.html.md
 
@@ -923,7 +923,7 @@ Export agent as LangServe compatible service
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 * **Returns:**
-  LangServe app
+  A FastAPI app with LangServe’s routes (invoke, batch, stream…) under `/agent`
 
 ### Example
 
@@ -1771,7 +1771,7 @@ Export agent as LangServe compatible service
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 * **Returns:**
-  LangServe app
+  A FastAPI app with LangServe’s routes (invoke, batch, stream…) under `/agent`
 
 ### Example
 
@@ -1843,7 +1843,7 @@ Export agent as LangServe compatible service
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 * **Returns:**
-  LangServe app
+  A FastAPI app with LangServe’s routes (invoke, batch, stream…) under `/agent`
 
 ### Example
 
@@ -2743,18 +2743,16 @@ part of the app, on the next port:
 
 # About this build
 
-This documentation was built on **2026-12-25 20:08 UTC** from commit d7ad143 on branch main, for **ayn 0.0.13** (from pyproject.toml).
+This documentation was built on **2026-12-25 20:27 UTC** from commit fbe8c4e on branch main, for **ayn 0.0.14** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.13) is behind the latest release on PyPI (0.0.14): `pip install ayn` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | d7ad143990e21c1de5937ee5a003d3087f728f8f |
+| Commit              | fbe8c4e78568590c85753640951fcfb08738a8b2 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2765,9 +2763,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/ayn                                                                    |
-| Run          | 51841076769                                                                   |
+| Run          | 51843277540                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | d7ad143990e21c1de5937ee5a003d3087f728f8f (in the history of the built commit) |
+| Event commit | fbe8c4e78568590c85753640951fcfb08738a8b2 (in the history of the built commit) |
 
 ## Tools
 
@@ -2792,13 +2790,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.14, newer than the documented version (0.0.13).
+Latest release: 0.0.14, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/ayn && cd ayn
-git checkout d7ad143990e21c1de5937ee5a003d3087f728f8f
+git checkout fbe8c4e78568590c85753640951fcfb08738a8b2
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
