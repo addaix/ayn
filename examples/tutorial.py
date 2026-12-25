@@ -267,11 +267,11 @@ def example_mcp_server():
     print(f"\nJSON-RPC tools/call response:")
     print(json.dumps(response["result"], indent=2))
     
-    # Generate Claude Desktop config
+    # Generate the config for Claude Code (Claude Desktop takes transport="stdio")
     claude_config = generate_claude_mcp_config(
-        mcp_server, "http://localhost:8000"
+        mcp_server, "http://localhost:8001"
     )
-    print(f"\nClaude Desktop MCP Configuration:")
+    print(f"\nClaude MCP Configuration:")
     print(json.dumps(claude_config, indent=2))
     
     return mcp_server
@@ -360,7 +360,8 @@ def example_full_stack_export():
     
     print("\n💡 Deployment instructions:")
     print("1. Deploy FastAPI app: `uvicorn app:app --host 0.0.0.0 --port 8000`")
-    print("2. Add Claude config to ~/.config/claude-desktop/config.json")
+    print("2. Run the MCP server: `mcp_server.to_fastmcp().run(transport='http', port=8001)`")
+    print("   and add the Claude config to the .mcp.json of a Claude Code project")
     print("3. Import ChatGPT action schema into ChatGPT settings")
     
     return artifacts

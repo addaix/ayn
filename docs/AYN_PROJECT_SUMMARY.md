@@ -60,8 +60,9 @@ I've created **AYN (Agents You Need)** - a comprehensive meta-framework for AI a
 ### 1. Unified Agent Discovery
 ```python
 registry = AgentRegistry()
-results = registry.search("data preparation agents")
-# Searches GitHub, HuggingFace, awesome lists
+registry["data-prep"] = metadata  # an AgentMetadata of yours
+results = registry.search("data-prep")
+# Finds registered agents; the GitHub, HuggingFace and awesome-list searchers are stubs
 ```
 
 ### 2. Standard Invocation
@@ -161,7 +162,7 @@ artifacts = export_agent_full_stack(controller, metadata)
 # Use artifacts['fastapi_app'] with uvicorn
 # Use artifacts['mcp_server'] with MCP protocol
 # Use artifacts['chatgpt_action'] in ChatGPT
-# Use artifacts['claude_config'] in Claude Desktop
+# Use artifacts['claude_config'] in Claude Code, once the MCP server runs
 ```
 
 ## Testing
