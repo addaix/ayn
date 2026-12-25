@@ -19,10 +19,21 @@ AYN solves the agent discovery and integration problem by providing:
 ## 🚀 Quick Start
 
 ```python
-from ayn import AgentRegistry, BaseAgentController, export_agent_full_stack
+from ayn import (
+    AgentFramework,
+    AgentMetadata,
+    AgentRegistry,
+    BaseAgentController,
+    export_agent_full_stack,
+)
 
-# 1. Search for agents
-registry = AgentRegistry()
+# 1. Register an agent, then search (searchers=[]: only the agents you registered)
+registry = AgentRegistry(searchers=[])
+registry["data-prep"] = AgentMetadata(
+    name="data-prep",
+    description="Data preparation agent",
+    framework=AgentFramework.CUSTOM,
+)
 results = registry.search("data preparation")
 
 # 2. Create controller
@@ -31,7 +42,7 @@ controller = BaseAgentController.from_metadata(results[0])
 # 3. Use the agent
 result = controller.invoke({"data": [1, 2, 3]})
 
-# 4. Export with all integrations
+# 4. Export with all integrations (needs `pip install 'ayn[fastapi]'`)
 artifacts = export_agent_full_stack(
     controller, results[0], export_fastapi=True, export_mcp=True, export_chatgpt=True
 )
@@ -194,8 +205,14 @@ chatgpt_config = generate_chatgpt_action(
     controller, metadata, api_url="https://api.myagent.com"
 )
 
-# Claude Desktop MCP
-claude_config = generate_claude_mcp_config(mcp_server, "http://localhost:8000")
+# Claude Code: a server you run with
+# mcp_server.to_fastmcp().run(transport="http", port=8001)
+claude_config = generate_claude_mcp_config(mcp_server, "http://localhost:8001")
+
+# Claude Desktop (or Claude Code): a script that ends with mcp_server.to_fastmcp().run()
+claude_config = generate_claude_mcp_config(
+    mcp_server, transport="stdio", script="my_server.py"
+)
 ```
 
 ## 📚 Examples
@@ -239,6 +256,7 @@ artifacts = export_agent_full_stack(
     metadata,
     api_host="0.0.0.0",
     api_port=8000,
+    api_url="https://api.myagent.com",  # what clients are given; default: localhost
     export_fastapi=True,
     export_mcp=True,
     export_chatgpt=True,

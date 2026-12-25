@@ -7,17 +7,27 @@
 ## 🚀 30-Second Quick Start
 
 ```python
-from ayn import AgentRegistry, create_agent_from_registry
+from ayn import (
+    AgentFramework,
+    AgentMetadata,
+    AgentRegistry,
+    create_agent_from_registry,
+)
 
-# 1. Find an agent
-registry = AgentRegistry()
+# 1. Register an agent, then find it (searchers=[]: only the agents you registered)
+registry = AgentRegistry(searchers=[])
+registry["data-prep"] = AgentMetadata(
+    name="data-prep",
+    description="Data preparation agent",
+    framework=AgentFramework.CUSTOM,
+)
 results = registry.search("data preparation")
 
 # 2. Use it
 controller = create_agent_from_registry(registry, "data prep")
 result = controller.invoke({"data": [1, 2, 3]})
 
-# 3. Deploy everywhere
+# 3. Export everywhere (needs `pip install 'ayn[fastapi]'`)
 from ayn import export_agent_full_stack
 
 artifacts = export_agent_full_stack(controller, results[0])

@@ -161,7 +161,7 @@ artifacts = export_agent_full_stack(controller, metadata)
 # Use artifacts['fastapi_app'] with uvicorn
 # Use artifacts['mcp_server'] with MCP protocol
 # Use artifacts['chatgpt_action'] in ChatGPT
-# Use artifacts['claude_config'] in Claude Desktop
+# Use artifacts['claude_config'] in Claude Code, once the MCP server runs
 ```
 
 ## Testing

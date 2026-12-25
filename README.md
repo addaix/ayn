@@ -22,10 +22,21 @@ AYN solves the agent discovery and integration problem by providing:
 ## 🚀 Quick Start
 
 ```python
-from ayn import AgentRegistry, BaseAgentController, export_agent_full_stack
+from ayn import (
+    AgentFramework,
+    AgentMetadata,
+    AgentRegistry,
+    BaseAgentController,
+    export_agent_full_stack,
+)
 
-# 1. Search for agents
-registry = AgentRegistry()
+# 1. Register an agent, then search (searchers=[]: only the agents you registered)
+registry = AgentRegistry(searchers=[])
+registry["data-prep"] = AgentMetadata(
+    name="data-prep",
+    description="Data preparation agent",
+    framework=AgentFramework.CUSTOM,
+)
 results = registry.search("data preparation")
 
 # 2. Create controller
@@ -34,7 +45,7 @@ controller = BaseAgentController.from_metadata(results[0])
 # 3. Use the agent
 result = controller.invoke({"data": [1, 2, 3]})
 
-# 4. Export with all integrations
+# 4. Export with all integrations (needs `pip install 'ayn[fastapi]'`)
 artifacts = export_agent_full_stack(
     controller, results[0], export_fastapi=True, export_mcp=True, export_chatgpt=True
 )

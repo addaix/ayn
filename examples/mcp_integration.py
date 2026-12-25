@@ -123,9 +123,11 @@ def main():
     )
     print(f"   Tool result: {response['result']['content'][0]['text']}")
 
-    # 7. Generate Claude Desktop config
-    print("\n6. Generating Claude Desktop config...")
-    claude_config = generate_claude_mcp_config(mcp_server, "http://localhost:8000")
+    # 7. Generate Claude config
+    print("\n6. Generating Claude config...")
+    claude_config = generate_claude_mcp_config(
+        mcp_server, transport="stdio", script="my_server.py"
+    )
 
     import json
 
@@ -133,10 +135,12 @@ def main():
 
     print("\n✓ MCP integration example completed!")
     print("\nTo use with Claude Desktop:")
-    print("1. Save the config to ~/.config/claude-desktop/config.json (Linux/Mac)")
-    print("   or %APPDATA%\\Claude\\config.json (Windows)")
-    print("2. Restart Claude Desktop")
-    print("3. The tools will be available in your conversations")
+    print("1. Write my_server.py: make the server as above, then end with")
+    print("   mcp_server.to_fastmcp().run()  (needs pip install 'ayn[mcp]')")
+    print("2. Save the config to claude_desktop_config.json, in")
+    print("   ~/Library/Application Support/Claude (Mac) or %APPDATA%\\Claude (Windows)")
+    print("3. Restart Claude Desktop")
+    print("4. The tools will be available in your conversations")
 
 
 if __name__ == "__main__":

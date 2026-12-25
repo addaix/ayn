@@ -154,8 +154,10 @@ def generate_chatgpt_action(
 ```python
 def generate_claude_mcp_config(
     mcp_server: MCPServer,
-    server_url: str,
-    transport: str = "sse"
+    server_url: Optional[str] = None,
+    transport: str = "http",  # "http", "sse" (need server_url) or "stdio" (needs script)
+    *,
+    script: Optional[Union[str, os.PathLike]] = None,
 ) -> dict
 ```
 
@@ -182,6 +184,8 @@ def export_agent_full_stack(
     export_mcp: bool = True,
     export_chatgpt: bool = True,
     mcp_tools: Optional[List[MCPTool]] = None,
+    api_url: Optional[str] = None,  # where clients reach the API; default: localhost
+    mcp_url: Optional[str] = None,  # where Claude reaches the MCP server; default: localhost, api_port + 1
 ) -> dict
 ```
 

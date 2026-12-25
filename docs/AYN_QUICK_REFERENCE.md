@@ -256,15 +256,32 @@ curl http://localhost:8000/metadata
 ## Configuration Files
 
 ### Claude Desktop MCP Config
-Location: `~/.config/claude-desktop/config.json` (Linux/Mac)
-or `%APPDATA%\Claude\config.json` (Windows)
+Location: `~/Library/Application Support/Claude/claude_desktop_config.json` (Mac)
+or `%APPDATA%\Claude\claude_desktop_config.json` (Windows)
+
+Claude starts your script, which ends with `mcp_server.to_fastmcp().run()`. Made by `generate_claude_mcp_config(mcp_server, transport="stdio", script="my_server.py")`:
 
 ```json
 {
   "mcpServers": {
     "my-agent": {
-      "url": "http://localhost:8000/sse",
-      "transport": {"type": "sse"}
+      "type": "stdio",
+      "command": "/path/to/python",
+      "args": ["/path/to/my_server.py"]
+    }
+  }
+}
+```
+
+### Claude Code MCP Config
+Location: `.mcp.json` in the project. It takes the form above, or the address of a server you run with `mcp_server.to_fastmcp().run(transport="http", port=8001)`:
+
+```json
+{
+  "mcpServers": {
+    "my-agent": {
+      "type": "http",
+      "url": "http://localhost:8001/mcp"
     }
   }
 }
