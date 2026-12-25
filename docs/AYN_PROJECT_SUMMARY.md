@@ -61,7 +61,7 @@ I've created **AYN (Agents You Need)** - a comprehensive meta-framework for AI a
 ```python
 registry = AgentRegistry()
 registry["data-prep"] = metadata  # an AgentMetadata of yours
-results = registry.search("data prep")
+results = registry.search("data-prep")
 # Finds registered agents; the GitHub, HuggingFace and awesome-list searchers are stubs
 ```
 

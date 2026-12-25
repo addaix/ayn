@@ -12,6 +12,7 @@ from ayn import (
     ControllerConfig,
     GenericController,
     export_agent_full_stack,
+    generate_chatgpt_action,
     generate_claude_mcp_config,
 )
 from ayn.mcp import MCPServer
@@ -68,6 +69,19 @@ def test_the_api_url_artifact_is_the_one_clients_get():
     controller = GenericController(meta, ControllerConfig())
     artifacts = export_agent_full_stack(controller, meta, api_url="https://a.example")
     assert artifacts["api_url"] == _action_url(artifacts) == "https://a.example"
+
+
+@pytest.mark.parametrize("url", ["http://mcp", "http://mcp/", "http://mcp/mcp"])
+def test_a_host_named_like_the_path_still_gets_the_path(url):
+    entry = generate_claude_mcp_config(MCPServer("demo"), url)["mcpServers"]["demo"]
+    assert entry["url"] == "http://mcp/mcp"
+
+
+def test_the_action_s_address_ends_without_a_slash():
+    meta = AgentMetadata(name="demo", description="d", framework=AgentFramework.CUSTOM)
+    controller = GenericController(meta, ControllerConfig())
+    action = generate_chatgpt_action(controller, meta, "https://a.example.com/")
+    assert action["schema"]["servers"][0]["url"] == "https://a.example.com"
 
 
 @pytest.mark.parametrize("transport", ["http", "sse"])

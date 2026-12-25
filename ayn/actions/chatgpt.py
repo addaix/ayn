@@ -92,7 +92,7 @@ def generate_chatgpt_action(
         'test'
     """
     openapi_spec = _generate_openapi_spec(controller, metadata)
-    openapi_spec["servers"][0]["url"] = api_url
+    openapi_spec["servers"][0]["url"] = api_url.rstrip("/")
 
     return {
         "schema": openapi_spec,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 from typing import Optional, Union
+from urllib.parse import urlsplit
 
 from ..mcp.server import MCPServer
 
@@ -52,9 +53,10 @@ def generate_claude_mcp_config(
     if transport in _URL_PATHS:
         if not server_url:
             raise ValueError(f"The {transport} transport needs a server_url")
-        path = _URL_PATHS[transport]
-        base = server_url.rstrip("/").removesuffix(path)
-        entry = {"type": transport, "url": base + path}
+        url, path = server_url.rstrip("/"), _URL_PATHS[transport]
+        if not urlsplit(url).path.endswith(path):  # the host may be called "mcp" too
+            url += path
+        entry = {"type": transport, "url": url}
     elif transport == "stdio":
         if not script:
             raise ValueError(
