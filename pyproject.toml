@@ -50,7 +50,7 @@ fastapi = [
     "pydantic>=2.0.0",
 ]
 langserve = [
-    "langserve[server]>=0.0.30",
+    "langserve[server]>=0.3",
     "fastapi>=0.104.0",
 ]
 mcp = [
@@ -60,7 +60,7 @@ all = [
     "fastapi>=0.104.0",
     "uvicorn>=0.24.0",
     "pydantic>=2.0.0",
-    "langserve>=0.0.30",
+    "langserve[server]>=0.3",
     "py2mcp>=0.1.22",
 ]
 testing = [
@@ -73,7 +73,7 @@ dev = [
     "fastapi>=0.104.0",
     "uvicorn>=0.24.0",
     "pydantic>=2.0.0",
-    "langserve>=0.0.30",
+    "langserve[server]>=0.3",
     "py2mcp>=0.1.22",
     "black>=23.0.0",
     "ruff>=0.1.0",

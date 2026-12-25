@@ -35,23 +35,45 @@ def export_as_langserve(
 
     app = FastAPI()
 
-    # add_routes takes a LangChain Runnable, and nothing else
+    # add_routes takes a LangChain Runnable, and nothing else. The _..._with_config
+    # methods are LangChain's for subclasses: they report the run, which the playground
+    # and the stream_log and stream_events routes show.
     class RunnableController(Runnable[Any, Any]):
         def __init__(self, controller):
             self.controller = controller
 
         def invoke(self, input, config=None, **kwargs):
-            return self.controller.invoke(input)
+            def call(value):
+                return self.controller.invoke(value)
+
+            return self._call_with_config(call, input, config)
 
         async def ainvoke(self, input, config=None, **kwargs):
-            return await self.controller.ainvoke(input)
+            async def call(value):
+                return await self.controller.ainvoke(value)
+
+            return await self._acall_with_config(call, input, config)
 
         def stream(self, input, config=None, **kwargs):
-            yield from self.controller.stream(input)
+            def chunks(values):
+                for value in values:
+                    yield from self.controller.stream(value)
+
+            yield from self._transform_stream_with_config(iter([input]), chunks, config)
 
         async def astream(self, input, config=None, **kwargs):
-            # the controller's stream blocks: its chunks are made in a thread
-            async for chunk in iterate_in_threadpool(self.controller.stream(input)):
+            async def once():
+                yield input
+
+            async def chunks(values):
+                async for value in values:
+                    # the controller's stream blocks: its chunks are made in a thread
+                    stream = iterate_in_threadpool(self.controller.stream(value))
+                    async for chunk in stream:
+                        yield chunk
+
+            traced = self._atransform_stream_with_config(once(), chunks, config)
+            async for chunk in traced:
                 yield chunk
 
     runnable = RunnableController(controller)
