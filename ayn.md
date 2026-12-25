@@ -1,4 +1,4 @@
-> built 2026-12-23 17:31 UTC from f7882bc (main) · ayn 0.0.12. Details: build_info.json
+> built 2026-12-25 20:08 UTC from d7ad143 (main) · ayn 0.0.13. Details: build_info.json
 
 # index.html.md
 
@@ -26,10 +26,21 @@ AYN solves the agent discovery and integration problem by providing:
 ## 🚀 Quick Start
 
 ```python
-from ayn import AgentRegistry, BaseAgentController, export_agent_full_stack
+from ayn import (
+    AgentFramework,
+    AgentMetadata,
+    AgentRegistry,
+    BaseAgentController,
+    export_agent_full_stack,
+)
 
-# 1. Search for agents
-registry = AgentRegistry()
+# 1. Register an agent, then search (searchers=[]: only your own, kept in ~/.ayn/registry)
+registry = AgentRegistry(searchers=[])
+registry["data-prep"] = AgentMetadata(
+    name="data-prep",
+    description="Data preparation agent",
+    framework=AgentFramework.CUSTOM,
+)
 results = registry.search("data preparation")
 
 # 2. Create controller
@@ -38,7 +49,7 @@ controller = BaseAgentController.from_metadata(results[0])
 # 3. Use the agent
 result = controller.invoke({"data": [1, 2, 3]})
 
-# 4. Export with all integrations
+# 4. Export with all integrations (needs `pip install 'ayn[fastapi]'`)
 artifacts = export_agent_full_stack(
     controller, results[0], export_fastapi=True, export_mcp=True, export_chatgpt=True
 )
@@ -202,21 +213,22 @@ Architecture:
 ```pycon
 >>> from ayn import AgentRegistry, BaseAgentController
 >>> registry = AgentRegistry()
->>> results = registry.search('data preparation agents')
+>>> registry['data-prep'] = metadata  # an AgentMetadata
+>>> results = registry.search('data-prep')
 >>> agent = BaseAgentController.from_metadata(results[0])
 >>> result = agent.invoke(input_data)
 ```
 
 ### Functions
 
-| [`export_as_fastapi`](_autosummary/ayn.html.md#ayn.export_as_fastapi)(controller[, metadata, ...])     | Export agent controller as FastAPI service   |
-|-----------------------------------------------------------------------------------------------------|----------------------------------------------|
-| [`export_as_langserve`](_autosummary/ayn.html.md#ayn.export_as_langserve)(controller[, metadata])        | Export agent as LangServe compatible service |
-| [`controller_to_mcp_server`](_autosummary/ayn.html.md#ayn.controller_to_mcp_server)(controller, metadata, \*) | Convert an agent controller to MCP server    |
-| [`generate_chatgpt_action`](_autosummary/ayn.html.md#ayn.generate_chatgpt_action)(controller, ...)           | Generate ChatGPT custom action configuration |
-| [`generate_claude_mcp_config`](_autosummary/ayn.html.md#ayn.generate_claude_mcp_config)(mcp_server, ...)        | Generate Claude Desktop MCP configuration    |
-| [`create_agent_from_registry`](_autosummary/ayn.html.md#ayn.create_agent_from_registry)(registry, query)        | Search registry and create agent controller  |
-| [`export_agent_full_stack`](_autosummary/ayn.html.md#ayn.export_agent_full_stack)(controller, metadata, \*)  | Export agent with all integrations           |
+| [`export_as_fastapi`](_autosummary/ayn.html.md#ayn.export_as_fastapi)(controller[, metadata, ...])     | Export agent controller as FastAPI service                            |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`export_as_langserve`](_autosummary/ayn.html.md#ayn.export_as_langserve)(controller[, metadata])        | Export agent as LangServe compatible service                          |
+| [`controller_to_mcp_server`](_autosummary/ayn.html.md#ayn.controller_to_mcp_server)(controller, metadata, \*) | Convert an agent controller to MCP server                             |
+| [`generate_chatgpt_action`](_autosummary/ayn.html.md#ayn.generate_chatgpt_action)(controller, ...)           | Generate ChatGPT custom action configuration                          |
+| [`generate_claude_mcp_config`](_autosummary/ayn.html.md#ayn.generate_claude_mcp_config)(mcp_server[, ...])      | Generate the `mcpServers` entry that connects Claude to an MCP server |
+| [`create_agent_from_registry`](_autosummary/ayn.html.md#ayn.create_agent_from_registry)(registry, query)        | Search registry and create agent controller                           |
+| [`export_agent_full_stack`](_autosummary/ayn.html.md#ayn.export_agent_full_stack)(controller, metadata, \*)  | Export agent with all integrations                                    |
 
 ### Classes
 
@@ -842,19 +854,27 @@ Search registry and create agent controller
 True
 ```
 
-### ayn.export_agent_full_stack(controller, metadata, `*`, api_host='0.0.0.0', api_port=8000, export_fastapi=True, export_mcp=True, export_chatgpt=True, mcp_tools=None)
+### ayn.export_agent_full_stack(controller, metadata, `*`, api_host='0.0.0.0', api_port=8000, export_fastapi=True, export_mcp=True, export_chatgpt=True, mcp_tools=None, api_url=None, mcp_url=None)
 
 Export agent with all integrations
+
+Nothing is started. Run the app with `uvicorn`, and the MCP server, which is not
+part of the app, on the next port:
+`artifacts["mcp_server"].to_fastmcp().run(transport="http", host=api_host, port=api_port + 1)`.
 
 * **Parameters:**
   * **controller** ([`AgentController`](_autosummary/ayn.controllers.base.html.md#ayn.controllers.base.AgentController)) – Agent controller
   * **metadata** ([`AgentMetadata`](_autosummary/ayn.core.models.html.md#ayn.core.models.AgentMetadata)) – Agent metadata
-  * **api_host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – API host
-  * **api_port** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – API port
+  * **api_host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Host the API binds to
+  * **api_port** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Port the API binds to
   * **export_fastapi** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Whether to export as FastAPI
   * **export_mcp** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Whether to export as MCP server
   * **export_chatgpt** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Whether to generate ChatGPT action
   * **mcp_tools** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`MCPTool`](_autosummary/ayn.mcp.models.html.md#ayn.mcp.models.MCPTool)]]) – Optional MCP tools
+  * **api_url** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Base URL at which clients reach the API (default: this machine, at
+    `api_port`). ChatGPT calls it from outside: give it a public https URL
+  * **mcp_url** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – URL at which Claude reaches the MCP server, with or without its
+    `/mcp` (default: this machine, at the port after `api_port`)
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 * **Returns:**
@@ -871,8 +891,8 @@ Export agent with all integrations
 ...     controller, meta,
 ...     export_fastapi=False, export_mcp=False, export_chatgpt=True
 ... )
->>> 'chatgpt_action' in artifacts
-True
+>>> artifacts['chatgpt_action']['schema']['servers']
+[{'url': 'http://localhost:8000'}]
 ```
 
 ### ayn.export_as_fastapi(controller, metadata=None, host='0.0.0.0', port=8000)
@@ -938,18 +958,28 @@ Generate ChatGPT custom action configuration
 'test'
 ```
 
-### ayn.generate_claude_mcp_config(mcp_server, server_url, transport='sse')
+### ayn.generate_claude_mcp_config(mcp_server, server_url=None, transport='http', `*`, script=None)
 
-Generate Claude Desktop MCP configuration
+Generate the `mcpServers` entry that connects Claude to an MCP server
+
+Nothing is started here. With `"http"` or `"sse"`, run the server yourself, at
+`server_url`: `mcp_server.to_fastmcp().run(transport="http", host=..., port=...)`.
+With `"stdio"` Claude starts `script`, a Python file of yours that ends with
+`mcp_server.to_fastmcp().run()`.
+
+Claude Code (`.mcp.json`) takes both forms. Claude Desktop’s configuration file
+takes the stdio form only; a remote server is added there as a connector.
 
 * **Parameters:**
   * **mcp_server** ([`MCPServer`](_autosummary/ayn.mcp.server.html.md#ayn.mcp.server.MCPServer)) – MCP server instance
-  * **server_url** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – URL where MCP server is hosted
-  * **transport** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Transport type (sse, stdio)
+  * **server_url** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – URL where the MCP server runs (http, sse), with or without the
+    path it listens at (`/mcp`, `/sse`)
+  * **transport** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Transport type (http, sse, stdio)
+  * **script** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – Path of the script that runs the server (stdio)
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 * **Returns:**
-  Claude Desktop MCP config
+  Claude MCP config
 
 ### Example
 
@@ -958,7 +988,10 @@ Generate Claude Desktop MCP configuration
 >>> server = MCPServer("test")
 >>> config = generate_claude_mcp_config(server, "http://localhost:8000")
 >>> config['mcpServers']['test']['url']
-'http://localhost:8000/sse'
+'http://localhost:8000/mcp'
+>>> config = generate_claude_mcp_config(server, transport="stdio", script="serve.py")
+>>> sorted(config['mcpServers']['test'])
+['args', 'command', 'type']
 ```
 
 ### Modules
@@ -981,9 +1014,9 @@ Custom actions for ChatGPT and Claude.
 
 ### Functions
 
-| [`generate_chatgpt_action`](_autosummary/ayn.actions.html.md#ayn.actions.generate_chatgpt_action)(controller, ...)    | Generate ChatGPT custom action configuration   |
-|----------------------------------------------------------------------------------------------|------------------------------------------------|
-| [`generate_claude_mcp_config`](_autosummary/ayn.actions.html.md#ayn.actions.generate_claude_mcp_config)(mcp_server, ...) | Generate Claude Desktop MCP configuration      |
+| [`generate_chatgpt_action`](_autosummary/ayn.actions.html.md#ayn.actions.generate_chatgpt_action)(controller, ...)      | Generate ChatGPT custom action configuration                          |
+|------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`generate_claude_mcp_config`](_autosummary/ayn.actions.html.md#ayn.actions.generate_claude_mcp_config)(mcp_server[, ...]) | Generate the `mcpServers` entry that connects Claude to an MCP server |
 
 ### ayn.actions.generate_chatgpt_action(controller, metadata, api_url)
 
@@ -1010,18 +1043,28 @@ Generate ChatGPT custom action configuration
 'test'
 ```
 
-### ayn.actions.generate_claude_mcp_config(mcp_server, server_url, transport='sse')
+### ayn.actions.generate_claude_mcp_config(mcp_server, server_url=None, transport='http', `*`, script=None)
 
-Generate Claude Desktop MCP configuration
+Generate the `mcpServers` entry that connects Claude to an MCP server
+
+Nothing is started here. With `"http"` or `"sse"`, run the server yourself, at
+`server_url`: `mcp_server.to_fastmcp().run(transport="http", host=..., port=...)`.
+With `"stdio"` Claude starts `script`, a Python file of yours that ends with
+`mcp_server.to_fastmcp().run()`.
+
+Claude Code (`.mcp.json`) takes both forms. Claude Desktop’s configuration file
+takes the stdio form only; a remote server is added there as a connector.
 
 * **Parameters:**
   * **mcp_server** ([`MCPServer`](_autosummary/ayn.mcp.server.html.md#ayn.mcp.server.MCPServer)) – MCP server instance
-  * **server_url** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – URL where MCP server is hosted
-  * **transport** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Transport type (sse, stdio)
+  * **server_url** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – URL where the MCP server runs (http, sse), with or without the
+    path it listens at (`/mcp`, `/sse`)
+  * **transport** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Transport type (http, sse, stdio)
+  * **script** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – Path of the script that runs the server (stdio)
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 * **Returns:**
-  Claude Desktop MCP config
+  Claude MCP config
 
 ### Example
 
@@ -1030,14 +1073,17 @@ Generate Claude Desktop MCP configuration
 >>> server = MCPServer("test")
 >>> config = generate_claude_mcp_config(server, "http://localhost:8000")
 >>> config['mcpServers']['test']['url']
-'http://localhost:8000/sse'
+'http://localhost:8000/mcp'
+>>> config = generate_claude_mcp_config(server, transport="stdio", script="serve.py")
+>>> sorted(config['mcpServers']['test'])
+['args', 'command', 'type']
 ```
 
 ### Modules
 
-| [`chatgpt`](_autosummary/ayn.actions.chatgpt.html.md#module-ayn.actions.chatgpt)   | ChatGPT custom action generation.            |
-|---------------------------------------------------------------------------------------|----------------------------------------------|
-| [`claude`](_autosummary/ayn.actions.claude.html.md#module-ayn.actions.claude)     | Claude Desktop MCP configuration generation. |
+| [`chatgpt`](_autosummary/ayn.actions.chatgpt.html.md#module-ayn.actions.chatgpt)   | ChatGPT custom action generation.                                      |
+|---------------------------------------------------------------------------------------|------------------------------------------------------------------------|
+| [`claude`](_autosummary/ayn.actions.claude.html.md#module-ayn.actions.claude)     | MCP configuration generation for Claude (Claude Desktop, Claude Code). |
 
 
 # _autosummary/ayn.actions.chatgpt.html.md
@@ -1081,25 +1127,35 @@ Generate ChatGPT custom action configuration
 
 # ayn.actions.claude
 
-Claude Desktop MCP configuration generation.
+MCP configuration generation for Claude (Claude Desktop, Claude Code).
 
 ### Functions
 
-| [`generate_claude_mcp_config`](_autosummary/ayn.actions.claude.html.md#ayn.actions.claude.generate_claude_mcp_config)(mcp_server, ...)   | Generate Claude Desktop MCP configuration   |
-|------------------------------------------------------------------------------------------------|---------------------------------------------|
+| [`generate_claude_mcp_config`](_autosummary/ayn.actions.claude.html.md#ayn.actions.claude.generate_claude_mcp_config)(mcp_server[, ...])   | Generate the `mcpServers` entry that connects Claude to an MCP server   |
+|--------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
 
-### ayn.actions.claude.generate_claude_mcp_config(mcp_server, server_url, transport='sse')
+### ayn.actions.claude.generate_claude_mcp_config(mcp_server, server_url=None, transport='http', `*`, script=None)
 
-Generate Claude Desktop MCP configuration
+Generate the `mcpServers` entry that connects Claude to an MCP server
+
+Nothing is started here. With `"http"` or `"sse"`, run the server yourself, at
+`server_url`: `mcp_server.to_fastmcp().run(transport="http", host=..., port=...)`.
+With `"stdio"` Claude starts `script`, a Python file of yours that ends with
+`mcp_server.to_fastmcp().run()`.
+
+Claude Code (`.mcp.json`) takes both forms. Claude Desktop’s configuration file
+takes the stdio form only; a remote server is added there as a connector.
 
 * **Parameters:**
   * **mcp_server** ([`MCPServer`](_autosummary/ayn.mcp.server.html.md#ayn.mcp.server.MCPServer)) – MCP server instance
-  * **server_url** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – URL where MCP server is hosted
-  * **transport** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Transport type (sse, stdio)
+  * **server_url** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – URL where the MCP server runs (http, sse), with or without the
+    path it listens at (`/mcp`, `/sse`)
+  * **transport** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Transport type (http, sse, stdio)
+  * **script** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – Path of the script that runs the server (stdio)
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 * **Returns:**
-  Claude Desktop MCP config
+  Claude MCP config
 
 ### Example
 
@@ -1108,7 +1164,10 @@ Generate Claude Desktop MCP configuration
 >>> server = MCPServer("test")
 >>> config = generate_claude_mcp_config(server, "http://localhost:8000")
 >>> config['mcpServers']['test']['url']
-'http://localhost:8000/sse'
+'http://localhost:8000/mcp'
+>>> config = generate_claude_mcp_config(server, transport="stdio", script="serve.py")
+>>> sorted(config['mcpServers']['test'])
+['args', 'command', 'type']
 ```
 
 
@@ -2638,19 +2697,27 @@ Search registry and create agent controller
 True
 ```
 
-### ayn.utils.export_agent_full_stack(controller, metadata, `*`, api_host='0.0.0.0', api_port=8000, export_fastapi=True, export_mcp=True, export_chatgpt=True, mcp_tools=None)
+### ayn.utils.export_agent_full_stack(controller, metadata, `*`, api_host='0.0.0.0', api_port=8000, export_fastapi=True, export_mcp=True, export_chatgpt=True, mcp_tools=None, api_url=None, mcp_url=None)
 
 Export agent with all integrations
+
+Nothing is started. Run the app with `uvicorn`, and the MCP server, which is not
+part of the app, on the next port:
+`artifacts["mcp_server"].to_fastmcp().run(transport="http", host=api_host, port=api_port + 1)`.
 
 * **Parameters:**
   * **controller** ([`AgentController`](_autosummary/ayn.controllers.base.html.md#ayn.controllers.base.AgentController)) – Agent controller
   * **metadata** ([`AgentMetadata`](_autosummary/ayn.core.models.html.md#ayn.core.models.AgentMetadata)) – Agent metadata
-  * **api_host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – API host
-  * **api_port** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – API port
+  * **api_host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Host the API binds to
+  * **api_port** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Port the API binds to
   * **export_fastapi** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Whether to export as FastAPI
   * **export_mcp** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Whether to export as MCP server
   * **export_chatgpt** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Whether to generate ChatGPT action
   * **mcp_tools** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`MCPTool`](_autosummary/ayn.mcp.models.html.md#ayn.mcp.models.MCPTool)]]) – Optional MCP tools
+  * **api_url** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Base URL at which clients reach the API (default: this machine, at
+    `api_port`). ChatGPT calls it from outside: give it a public https URL
+  * **mcp_url** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – URL at which Claude reaches the MCP server, with or without its
+    `/mcp` (default: this machine, at the port after `api_port`)
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 * **Returns:**
@@ -2667,8 +2734,8 @@ Export agent with all integrations
 ...     controller, meta,
 ...     export_fastapi=False, export_mcp=False, export_chatgpt=True
 ... )
->>> 'chatgpt_action' in artifacts
-True
+>>> artifacts['chatgpt_action']['schema']['servers']
+[{'url': 'http://localhost:8000'}]
 ```
 
 
@@ -2676,16 +2743,18 @@ True
 
 # About this build
 
-This documentation was built on **2026-12-23 17:31 UTC** from commit f7882bc on branch main, for **ayn 0.0.12** (from pyproject.toml).
+This documentation was built on **2026-12-25 20:08 UTC** from commit d7ad143 on branch main, for **ayn 0.0.13** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.13) is behind the latest release on PyPI (0.0.14): `pip install ayn` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f7882bc1a9d14e352ead95a6cb5b27af44f9056b |
+| Commit              | d7ad143990e21c1de5937ee5a003d3087f728f8f |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2696,9 +2765,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/ayn                                                                    |
-| Run          | 51394393143                                                                   |
+| Run          | 51841076769                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | f7882bc1a9d14e352ead95a6cb5b27af44f9056b (in the history of the built commit) |
+| Event commit | d7ad143990e21c1de5937ee5a003d3087f728f8f (in the history of the built commit) |
 
 ## Tools
 
@@ -2723,13 +2792,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.12, the same as the documented version.
+Latest release: 0.0.14, newer than the documented version (0.0.13).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/ayn && cd ayn
-git checkout f7882bc1a9d14e352ead95a6cb5b27af44f9056b
+git checkout d7ad143990e21c1de5937ee5a003d3087f728f8f
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

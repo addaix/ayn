@@ -9,7 +9,7 @@
 - [ayn](_autosummary/ayn.html.md): ayn - Agents You Need
 - [ayn.actions](_autosummary/ayn.actions.html.md): Custom actions for ChatGPT and Claude.
 - [ayn.actions.chatgpt](_autosummary/ayn.actions.chatgpt.html.md): ChatGPT custom action generation.
-- [ayn.actions.claude](_autosummary/ayn.actions.claude.html.md): Claude Desktop MCP configuration generation.
+- [ayn.actions.claude](_autosummary/ayn.actions.claude.html.md): MCP configuration generation for Claude (Claude Desktop, Claude Code).
 - [ayn.controllers](_autosummary/ayn.controllers.html.md): Agent controllers for invoking agents.
 - [ayn.controllers.base](_autosummary/ayn.controllers.base.html.md): Base controller protocol and abstract class.
 - [ayn.controllers.framework](_autosummary/ayn.controllers.framework.html.md): Framework-specific controller implementations.
@@ -27,7 +27,7 @@
 - [ayn.registry.base](_autosummary/ayn.registry.base.html.md): Agent registry implementation.
 - [ayn.registry.searchers](_autosummary/ayn.registry.searchers.html.md): Agent searcher implementations.
 - [ayn.utils](_autosummary/ayn.utils.html.md): Convenience utility functions.
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 17:31 UTC from commit f7882bc on branch main, for ayn 0.0...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-25 20:08 UTC from commit d7ad143 on branch main, for ayn 0.0...
 
 ## Optional
 

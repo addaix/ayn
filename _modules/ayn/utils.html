@@ -283,6 +283,25 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">ControllerConfig</span><span class="p">,</span> <span class="n">AgentMetadata</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.mcp</span><span class="w"> </span><span class="kn">import</span> <span class="n">MCPTool</span>
 
+<span class="c1">#: Bind addresses that mean "every interface": nothing a client can connect to.</span>
+<span class="n">_WILDCARD_HOSTS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"0.0.0.0"</span><span class="p">,</span> <span class="s2">"::"</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_local_url</span><span class="p">(</span><span class="n">host</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">port</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The URL at which a client on this machine reaches a server bound to ``host``</span>
+
+<span class="sd">    &gt;&gt;&gt; _local_url("0.0.0.0", 8000)</span>
+<span class="sd">    'http://localhost:8000'</span>
+<span class="sd">    &gt;&gt;&gt; _local_url("::1", 8000)</span>
+<span class="sd">    'http://[::1]:8000'</span>
+<span class="sd">    """</span>
+    <span class="n">host</span> <span class="o">=</span> <span class="n">host</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"[]"</span><span class="p">)</span>  <span class="c1"># an IPv6 address may come in its URL spelling</span>
+    <span class="k">if</span> <span class="n">host</span> <span class="ow">in</span> <span class="n">_WILDCARD_HOSTS</span><span class="p">:</span>
+        <span class="n">host</span> <span class="o">=</span> <span class="s2">"localhost"</span>
+    <span class="k">elif</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">host</span><span class="p">:</span>  <span class="c1"># an IPv6 address</span>
+        <span class="n">host</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">host</span><span class="si">}</span><span class="s2">]"</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"http://</span><span class="si">{</span><span class="n">host</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">port</span><span class="si">}</span><span class="s2">"</span>
+
 
 <div class="viewcode-block" id="create_agent_from_registry">
 <a class="viewcode-back" href="../../_autosummary/ayn.utils.html#ayn.create_agent_from_registry">[docs]</a>
@@ -331,18 +350,28 @@
     <span class="n">export_mcp</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="n">export_chatgpt</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="n">mcp_tools</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="n">MCPTool</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">api_url</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">mcp_url</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Export agent with all integrations</span>
+
+<span class="sd">    Nothing is started. Run the app with ``uvicorn``, and the MCP server, which is not</span>
+<span class="sd">    part of the app, on the next port:</span>
+<span class="sd">    ``artifacts["mcp_server"].to_fastmcp().run(transport="http", host=api_host, port=api_port + 1)``.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        controller: Agent controller</span>
 <span class="sd">        metadata: Agent metadata</span>
-<span class="sd">        api_host: API host</span>
-<span class="sd">        api_port: API port</span>
+<span class="sd">        api_host: Host the API binds to</span>
+<span class="sd">        api_port: Port the API binds to</span>
 <span class="sd">        export_fastapi: Whether to export as FastAPI</span>
 <span class="sd">        export_mcp: Whether to export as MCP server</span>
 <span class="sd">        export_chatgpt: Whether to generate ChatGPT action</span>
 <span class="sd">        mcp_tools: Optional MCP tools</span>
+<span class="sd">        api_url: Base URL at which clients reach the API (default: this machine, at</span>
+<span class="sd">            ``api_port``). ChatGPT calls it from outside: give it a public https URL</span>
+<span class="sd">        mcp_url: URL at which Claude reaches the MCP server, with or without its</span>
+<span class="sd">            ``/mcp`` (default: this machine, at the port after ``api_port``)</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Dict with export artifacts</span>
@@ -356,15 +385,15 @@
 <span class="sd">        ...     controller, meta,</span>
 <span class="sd">        ...     export_fastapi=False, export_mcp=False, export_chatgpt=True</span>
 <span class="sd">        ... )</span>
-<span class="sd">        &gt;&gt;&gt; 'chatgpt_action' in artifacts</span>
-<span class="sd">        True</span>
+<span class="sd">        &gt;&gt;&gt; artifacts['chatgpt_action']['schema']['servers']</span>
+<span class="sd">        [{'url': 'http://localhost:8000'}]</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.export.fastapi_export</span><span class="w"> </span><span class="kn">import</span> <span class="n">_create_fastapi_app</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">controller_to_mcp_server</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.actions</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_chatgpt_action</span><span class="p">,</span> <span class="n">generate_claude_mcp_config</span>
 
     <span class="n">artifacts</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="n">api_url</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"http://</span><span class="si">{</span><span class="n">api_host</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">api_port</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">api_url</span> <span class="o">=</span> <span class="p">(</span><span class="n">api_url</span> <span class="ow">or</span> <span class="n">_local_url</span><span class="p">(</span><span class="n">api_host</span><span class="p">,</span> <span class="n">api_port</span><span class="p">))</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">export_fastapi</span><span class="p">:</span>
         <span class="n">app</span> <span class="o">=</span> <span class="n">_create_fastapi_app</span><span class="p">(</span><span class="n">controller</span><span class="p">,</span> <span class="n">metadata</span><span class="p">)</span>
@@ -374,7 +403,8 @@
     <span class="k">if</span> <span class="n">export_mcp</span><span class="p">:</span>
         <span class="n">mcp_server</span> <span class="o">=</span> <span class="n">controller_to_mcp_server</span><span class="p">(</span><span class="n">controller</span><span class="p">,</span> <span class="n">metadata</span><span class="p">,</span> <span class="n">tools</span><span class="o">=</span><span class="n">mcp_tools</span><span class="p">)</span>
         <span class="n">artifacts</span><span class="p">[</span><span class="s2">"mcp_server"</span><span class="p">]</span> <span class="o">=</span> <span class="n">mcp_server</span>
-        <span class="n">artifacts</span><span class="p">[</span><span class="s2">"claude_config"</span><span class="p">]</span> <span class="o">=</span> <span class="n">generate_claude_mcp_config</span><span class="p">(</span><span class="n">mcp_server</span><span class="p">,</span> <span class="n">api_url</span><span class="p">)</span>
+        <span class="n">mcp_url</span> <span class="o">=</span> <span class="n">mcp_url</span> <span class="ow">or</span> <span class="n">_local_url</span><span class="p">(</span><span class="n">api_host</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">api_port</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">artifacts</span><span class="p">[</span><span class="s2">"claude_config"</span><span class="p">]</span> <span class="o">=</span> <span class="n">generate_claude_mcp_config</span><span class="p">(</span><span class="n">mcp_server</span><span class="p">,</span> <span class="n">mcp_url</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="n">export_chatgpt</span><span class="p">:</span>
         <span class="n">artifacts</span><span class="p">[</span><span class="s2">"chatgpt_action"</span><span class="p">]</span> <span class="o">=</span> <span class="n">generate_chatgpt_action</span><span class="p">(</span>
@@ -411,7 +441,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=c249dd19"></script>
+</div><script src="../../_static/documentation_options.js?v=6b09a97f"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -7,7 +7,7 @@
 - [ayn](ayn.html.md): ayn - Agents You Need
 - [ayn.actions](ayn.actions.html.md): Custom actions for ChatGPT and Claude.
 - [ayn.actions.chatgpt](ayn.actions.chatgpt.html.md): ChatGPT custom action generation.
-- [ayn.actions.claude](ayn.actions.claude.html.md): Claude Desktop MCP configuration generation.
+- [ayn.actions.claude](ayn.actions.claude.html.md): MCP configuration generation for Claude (Claude Desktop, Claude Code).
 - [ayn.controllers](ayn.controllers.html.md): Agent controllers for invoking agents.
 - [ayn.controllers.base](ayn.controllers.base.html.md): Base controller protocol and abstract class.
 - [ayn.controllers.framework](ayn.controllers.framework.html.md): Framework-specific controller implementations.

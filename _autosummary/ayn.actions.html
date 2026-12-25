@@ -289,8 +289,8 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#ayn.actions.generate_chatgpt_action" title="ayn.actions.generate_chatgpt_action"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generate_chatgpt_action</span></code></a>(controller, ...)</p></td>
 <td><p>Generate ChatGPT custom action configuration</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#ayn.actions.generate_claude_mcp_config" title="ayn.actions.generate_claude_mcp_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generate_claude_mcp_config</span></code></a>(mcp_server, ...)</p></td>
-<td><p>Generate Claude Desktop MCP configuration</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#ayn.actions.generate_claude_mcp_config" title="ayn.actions.generate_claude_mcp_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generate_claude_mcp_config</span></code></a>(mcp_server[, ...])</p></td>
+<td><p>Generate the <code class="docutils literal notranslate"><span class="pre">mcpServers</span></code> entry that connects Claude to an MCP server</p></td>
 </tr>
 </tbody>
 </table>
@@ -328,21 +328,29 @@
 
 <dl class="py function">
 <dt class="sig sig-object py" id="ayn.actions.generate_claude_mcp_config">
-<span class="sig-prename descclassname"><span class="pre">ayn.actions.</span></span><span class="sig-name descname"><span class="pre">generate_claude_mcp_config</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mcp_server</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">server_url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">transport</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'sse'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ayn/actions/claude.html#generate_claude_mcp_config"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#ayn.actions.generate_claude_mcp_config" title="Link to this definition">¶</a></dt>
-<dd><p>Generate Claude Desktop MCP configuration</p>
+<span class="sig-prename descclassname"><span class="pre">ayn.actions.</span></span><span class="sig-name descname"><span class="pre">generate_claude_mcp_config</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mcp_server</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">server_url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">transport</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'http'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">script</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/ayn/actions/claude.html#generate_claude_mcp_config"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#ayn.actions.generate_claude_mcp_config" title="Link to this definition">¶</a></dt>
+<dd><p>Generate the <code class="docutils literal notranslate"><span class="pre">mcpServers</span></code> entry that connects Claude to an MCP server</p>
+<p>Nothing is started here. With <code class="docutils literal notranslate"><span class="pre">&quot;http&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;sse&quot;</span></code>, run the server yourself, at
+<code class="docutils literal notranslate"><span class="pre">server_url</span></code>: <code class="docutils literal notranslate"><span class="pre">mcp_server.to_fastmcp().run(transport=&quot;http&quot;,</span> <span class="pre">host=...,</span> <span class="pre">port=...)</span></code>.
+With <code class="docutils literal notranslate"><span class="pre">&quot;stdio&quot;</span></code> Claude starts <code class="docutils literal notranslate"><span class="pre">script</span></code>, a Python file of yours that ends with
+<code class="docutils literal notranslate"><span class="pre">mcp_server.to_fastmcp().run()</span></code>.</p>
+<p>Claude Code (<code class="docutils literal notranslate"><span class="pre">.mcp.json</span></code>) takes both forms. Claude Desktop’s configuration file
+takes the stdio form only; a remote server is added there as a connector.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>mcp_server</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="ayn.mcp.server.html#ayn.mcp.server.MCPServer" title="ayn.mcp.server.MCPServer"><code class="xref py py-class docutils literal notranslate"><span class="pre">MCPServer</span></code></a></span>) – MCP server instance</p></li>
-<li><p><strong>server_url</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – URL where MCP server is hosted</p></li>
-<li><p><strong>transport</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Transport type (sse, stdio)</p></li>
+<li><p><strong>server_url</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>) – URL where the MCP server runs (http, sse), with or without the
+path it listens at (<code class="docutils literal notranslate"><span class="pre">/mcp</span></code>, <code class="docutils literal notranslate"><span class="pre">/sse</span></code>)</p></li>
+<li><p><strong>transport</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Transport type (http, sse, stdio)</p></li>
+<li><p><strong>script</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Union" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Union</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/os.html#os.PathLike" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">PathLike</span></code></a>, <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span>) – Path of the script that runs the server (stdio)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Claude Desktop MCP config</p>
+<dd class="field-odd"><p>Claude MCP config</p>
 </dd>
 </dl>
 <p class="rubric">Example</p>
@@ -350,7 +358,10 @@
 <span class="gp">&gt;&gt;&gt; </span><span class="n">server</span> <span class="o">=</span> <span class="n">MCPServer</span><span class="p">(</span><span class="s2">"test"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">config</span> <span class="o">=</span> <span class="n">generate_claude_mcp_config</span><span class="p">(</span><span class="n">server</span><span class="p">,</span> <span class="s2">"http://localhost:8000"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">config</span><span class="p">[</span><span class="s1">'mcpServers'</span><span class="p">][</span><span class="s1">'test'</span><span class="p">][</span><span class="s1">'url'</span><span class="p">]</span>
-<span class="go">'http://localhost:8000/sse'</span>
+<span class="go">'http://localhost:8000/mcp'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">config</span> <span class="o">=</span> <span class="n">generate_claude_mcp_config</span><span class="p">(</span><span class="n">server</span><span class="p">,</span> <span class="n">transport</span><span class="o">=</span><span class="s2">"stdio"</span><span class="p">,</span> <span class="n">script</span><span class="o">=</span><span class="s2">"serve.py"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">config</span><span class="p">[</span><span class="s1">'mcpServers'</span><span class="p">][</span><span class="s1">'test'</span><span class="p">])</span>
+<span class="go">['args', 'command', 'type']</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -363,7 +374,7 @@
 <td><p>ChatGPT custom action generation.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="ayn.actions.claude.html#module-ayn.actions.claude" title="ayn.actions.claude"><code class="xref py py-obj docutils literal notranslate"><span class="pre">claude</span></code></a></p></td>
-<td><p>Claude Desktop MCP configuration generation.</p></td>
+<td><p>MCP configuration generation for Claude (Claude Desktop, Claude Code).</p></td>
 </tr>
 </tbody>
 </table>
@@ -435,7 +446,7 @@
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=c249dd19"></script>
+</div><script src="../_static/documentation_options.js?v=6b09a97f"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

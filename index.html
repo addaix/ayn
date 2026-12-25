@@ -302,10 +302,21 @@
 </section>
 <section id="quick-start">
 <h2>🚀 Quick Start<a class="headerlink" href="#quick-start" title="Link to this heading">¶</a></h2>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">ayn</span><span class="w"> </span><span class="kn">import</span> <span class="n">AgentRegistry</span><span class="p">,</span> <span class="n">BaseAgentController</span><span class="p">,</span> <span class="n">export_agent_full_stack</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">ayn</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">AgentFramework</span><span class="p">,</span>
+    <span class="n">AgentMetadata</span><span class="p">,</span>
+    <span class="n">AgentRegistry</span><span class="p">,</span>
+    <span class="n">BaseAgentController</span><span class="p">,</span>
+    <span class="n">export_agent_full_stack</span><span class="p">,</span>
+<span class="p">)</span>
 
-<span class="c1"># 1. Search for agents</span>
-<span class="n">registry</span> <span class="o">=</span> <span class="n">AgentRegistry</span><span class="p">()</span>
+<span class="c1"># 1. Register an agent, then search (searchers=[]: only your own, kept in ~/.ayn/registry)</span>
+<span class="n">registry</span> <span class="o">=</span> <span class="n">AgentRegistry</span><span class="p">(</span><span class="n">searchers</span><span class="o">=</span><span class="p">[])</span>
+<span class="n">registry</span><span class="p">[</span><span class="s2">"data-prep"</span><span class="p">]</span> <span class="o">=</span> <span class="n">AgentMetadata</span><span class="p">(</span>
+    <span class="n">name</span><span class="o">=</span><span class="s2">"data-prep"</span><span class="p">,</span>
+    <span class="n">description</span><span class="o">=</span><span class="s2">"Data preparation agent"</span><span class="p">,</span>
+    <span class="n">framework</span><span class="o">=</span><span class="n">AgentFramework</span><span class="o">.</span><span class="n">CUSTOM</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="n">results</span> <span class="o">=</span> <span class="n">registry</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="s2">"data preparation"</span><span class="p">)</span>
 
 <span class="c1"># 2. Create controller</span>
@@ -314,7 +325,7 @@
 <span class="c1"># 3. Use the agent</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">controller</span><span class="o">.</span><span class="n">invoke</span><span class="p">({</span><span class="s2">"data"</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">]})</span>
 
-<span class="c1"># 4. Export with all integrations</span>
+<span class="c1"># 4. Export with all integrations (needs `pip install 'ayn[fastapi]'`)</span>
 <span class="n">artifacts</span> <span class="o">=</span> <span class="n">export_agent_full_stack</span><span class="p">(</span>
     <span class="n">controller</span><span class="p">,</span> <span class="n">results</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">export_fastapi</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">export_mcp</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">export_chatgpt</span><span class="o">=</span><span class="kc">True</span>
 <span class="p">)</span>
@@ -456,7 +467,7 @@ pip<span class="w"> </span>install<span class="w"> </span>ayn<span class="o">[</
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 17:31 UTC from <a href="https://github.com/addaix/ayn/commit/f7882bc1a9d14e352ead95a6cb5b27af44f9056b">f7882bc</a> (main) · ayn 0.0.12 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-25 20:08 UTC from <a href="https://github.com/addaix/ayn/commit/d7ad143990e21c1de5937ee5a003d3087f728f8f">d7ad143</a> (main) · ayn 0.0.13 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -526,7 +537,7 @@ pip<span class="w"> </span>install<span class="w"> </span>ayn<span class="o">[</
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=c249dd19"></script>
+</div><script src="_static/documentation_options.js?v=6b09a97f"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>
