@@ -31,7 +31,8 @@ def generate_claude_mcp_config(
 
     Args:
         mcp_server: MCP server instance
-        server_url: Base URL where the MCP server runs (http, sse)
+        server_url: URL where the MCP server runs (http, sse), with or without the
+            path it listens at (``/mcp``, ``/sse``)
         transport: Transport type (http, sse, stdio)
         script: Path of the script that runs the server (stdio)
 
@@ -51,10 +52,9 @@ def generate_claude_mcp_config(
     if transport in _URL_PATHS:
         if not server_url:
             raise ValueError(f"The {transport} transport needs a server_url")
-        entry = {
-            "type": transport,
-            "url": server_url.rstrip("/") + _URL_PATHS[transport],
-        }
+        path = _URL_PATHS[transport]
+        base = server_url.rstrip("/").removesuffix(path)
+        entry = {"type": transport, "url": base + path}
     elif transport == "stdio":
         if not script:
             raise ValueError(

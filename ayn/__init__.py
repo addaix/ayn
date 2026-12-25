@@ -20,7 +20,8 @@ Architecture:
 Example:
     >>> from ayn import AgentRegistry, BaseAgentController
     >>> registry = AgentRegistry()  # doctest: +SKIP
-    >>> results = registry.search('data preparation agents')  # doctest: +SKIP
+    >>> registry['data-prep'] = metadata  # an AgentMetadata  # doctest: +SKIP
+    >>> results = registry.search('data prep')  # doctest: +SKIP
     >>> agent = BaseAgentController.from_metadata(results[0])  # doctest: +SKIP
     >>> result = agent.invoke(input_data)  # doctest: +SKIP
 """

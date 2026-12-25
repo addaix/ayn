@@ -60,8 +60,9 @@ I've created **AYN (Agents You Need)** - a comprehensive meta-framework for AI a
 ### 1. Unified Agent Discovery
 ```python
 registry = AgentRegistry()
-results = registry.search("data preparation agents")
-# Searches GitHub, HuggingFace, awesome lists
+registry["data-prep"] = metadata  # an AgentMetadata of yours
+results = registry.search("data prep")
+# Finds registered agents; the GitHub, HuggingFace and awesome-list searchers are stubs
 ```
 
 ### 2. Standard Invocation

@@ -22,6 +22,7 @@ def _local_url(host: str, port: int) -> str:
     >>> _local_url("::1", 8000)
     'http://[::1]:8000'
     """
+    host = host.strip("[]")  # an IPv6 address may come in its URL spelling
     if host in _WILDCARD_HOSTS:
         host = "localhost"
     elif ":" in host:  # an IPv6 address
@@ -77,8 +78,8 @@ def export_agent_full_stack(
     """Export agent with all integrations
 
     Nothing is started. Run the app with ``uvicorn``, and the MCP server, which is not
-    part of the app, on a port of its own:
-    ``artifacts["mcp_server"].to_fastmcp().run(transport="http", port=8001)``.
+    part of the app, on the next port:
+    ``artifacts["mcp_server"].to_fastmcp().run(transport="http", host=api_host, port=api_port + 1)``.
 
     Args:
         controller: Agent controller
@@ -91,8 +92,8 @@ def export_agent_full_stack(
         mcp_tools: Optional MCP tools
         api_url: Base URL at which clients reach the API (default: this machine, at
             ``api_port``). ChatGPT calls it from outside: give it a public https URL
-        mcp_url: Base URL at which Claude reaches the MCP server (default: this
-            machine, at the port after ``api_port``)
+        mcp_url: URL at which Claude reaches the MCP server, with or without its
+            ``/mcp`` (default: this machine, at the port after ``api_port``)
 
     Returns:
         Dict with export artifacts
@@ -114,8 +115,7 @@ def export_agent_full_stack(
     from .actions import generate_chatgpt_action, generate_claude_mcp_config
 
     artifacts = {}
-    api_url = api_url or _local_url(api_host, api_port)
-    mcp_url = mcp_url or _local_url(api_host, api_port + 1)
+    api_url = (api_url or _local_url(api_host, api_port)).rstrip("/")
 
     if export_fastapi:
         app = _create_fastapi_app(controller, metadata)
@@ -125,6 +125,7 @@ def export_agent_full_stack(
     if export_mcp:
         mcp_server = controller_to_mcp_server(controller, metadata, tools=mcp_tools)
         artifacts["mcp_server"] = mcp_server
+        mcp_url = mcp_url or _local_url(api_host, int(api_port) + 1)
         artifacts["claude_config"] = generate_claude_mcp_config(mcp_server, mcp_url)
 
     if export_chatgpt:

@@ -27,7 +27,7 @@ from ayn import (
     export_agent_full_stack,
 )
 
-# 1. Register an agent, then search (searchers=[]: only the agents you registered)
+# 1. Register an agent, then search (searchers=[]: only your own, kept in ~/.ayn/registry)
 registry = AgentRegistry(searchers=[])
 registry["data-prep"] = AgentMetadata(
     name="data-prep",
@@ -256,7 +256,8 @@ artifacts = export_agent_full_stack(
     metadata,
     api_host="0.0.0.0",
     api_port=8000,
-    api_url="https://api.myagent.com",  # what clients are given; default: localhost
+    api_url="https://api.myagent.com",  # what ChatGPT is given; default: localhost
+    mcp_url="https://mcp.myagent.com",  # what Claude is given; default: localhost
     export_fastapi=True,
     export_mcp=True,
     export_chatgpt=True,

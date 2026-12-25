@@ -30,7 +30,7 @@ from ayn import (
     export_agent_full_stack,
 )
 
-# 1. Register an agent, then search (searchers=[]: only the agents you registered)
+# 1. Register an agent, then search (searchers=[]: only your own, kept in ~/.ayn/registry)
 registry = AgentRegistry(searchers=[])
 registry["data-prep"] = AgentMetadata(
     name="data-prep",

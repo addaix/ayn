@@ -6,8 +6,8 @@
 ```python
 from ayn import AgentRegistry, create_agent_from_registry
 
-registry = AgentRegistry()
-controller = create_agent_from_registry(registry, "search query")
+registry = AgentRegistry()  # with the agents you registered (Pattern 2)
+controller = create_agent_from_registry(registry, "my-agent")
 result = controller.invoke(input_data)
 ```
 
