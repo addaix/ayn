@@ -28,7 +28,12 @@ Example:
 
 from __future__ import annotations
 
-__version__ = "0.0.1"
+from importlib.metadata import PackageNotFoundError, version as _version
+
+try:
+    __version__ = _version("ayn")
+except PackageNotFoundError:  # imported from a source tree that is not installed
+    __version__ = "0+unknown"
 
 # Core models and config
 from .core import (
